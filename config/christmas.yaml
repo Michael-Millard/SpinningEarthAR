@@ -16,7 +16,7 @@ marker:
   id: 30
   side_mm: 201.5             # printed side length of the black square
   camera_fov_deg: 55.0       # horizontal field of view of the webcam frame; an estimate until the camera is calibrated
-  village_scale: 0.01        # table metres per village metre: 0.01 is 1:100, a 60 cm wide village
+  village_scale: 0.01        # table metres per village metre: 0.01 is 1:100, a snow globe about 63 cm wide and 43 cm tall
   rot_deg: 0.0               # turns the village on the marker; at 0, north is the top of the marker
   centre: [0, 0]             # map point that sits on the middle of the marker
   smoothing_seconds: 0.08    # steadies the pose; higher is calmer but lags more, 0 is off
@@ -25,7 +25,7 @@ marker:
 # --- Hand view --------------------------------------------------------------
 # With `anchor: hand` the village follows the hand, tipped towards the camera and
 # slowly spinning.
-units_per_metre: 0.26        # world units per metre of village (overall size on screen)
+units_per_metre: 0.2         # world units per metre of village (overall size on screen)
 tilt_deg: 30.0
 spin_deg_per_sec: 6.0
 spin_start_deg: 0.0
@@ -87,10 +87,12 @@ layout:
   # Buildings, facing the plaza
   - {model: chapel,          at: [1, 14],       rot: 0}
   - {model: house_cottage,   at: [-12, 5.5],    rot: 65}
-  - {model: house_townhouse, at: [-12.5, -4.5], rot: 110}
+  - {model: house_townhouse, at: [-13.0, -3.3], rot: 110}
   - {model: house_bakery,    at: [12, 7],       rot: -60}
-  - {model: ice_rink,        at: [10.4, -8.1],  rot: 52}
-  - {model: skate_park,      at: [-3.0, -13.2], rot: -13}
+  # The rink is modelled round the village centre: a broad arc of ice across the front
+  - {model: ice_rink,        at: [0, 0]}
+  # The fisherman at its west end; his hole in the ice is in front of him
+  - {model: ice_fisher,      at: [-9.92, -8.63], rot: 50, scale: 1.3, height: 0.06}
   - {model: market_stall,    at: [-5.6, -1.6],  rot: 106}
   - {model: market_stall,    at: [5.8, 0.9],    rot: -81}
 
@@ -101,7 +103,10 @@ layout:
   - {model: lamp_post, at: [4.1, -4.1]}
   - {model: lamp_post, at: [-7.5, 9.5]}
   - {model: lamp_post, at: [8, 10.5]}
-  - {model: lamp_post, at: [1.5, -9]}
+  # Along the plaza side of the rink, to light the ice
+  - {model: lamp_post, at: [1.5, -8.5]}
+  - {model: lamp_post, at: [-3.6, -7.8]}
+  - {model: lamp_post, at: [6.4, -5.8]}
   - {model: lamp_post, at: [13.5, 1.5]}
   - {model: lamp_post, at: [-16.5, 1]}
 
@@ -119,7 +124,6 @@ layout:
   - {model: snow_pile_a, at: [8.2, 3.2],   rot: 60}
   - {model: snow_pile_b, at: [-8.2, -2.2], rot: 30}
   - {model: snow_pile_b, at: [4.5, 10.5],  rot: 100}
-  - {model: snow_pile_a, at: [-10.5, -9.5], rot: 200}
 
   # Pines inside the track loop
   - {model: pine_tree_tall,   at: [-7, 14.5]}
@@ -128,11 +132,11 @@ layout:
   - {model: pine_tree_tall,   at: [17.3, 0.8],   rot: 10}
   - {model: pine_tree_medium, at: [-15, 10.5],   rot: 60}
   - {model: pine_tree_medium, at: [-3, 17],      rot: 20}
-  - {model: pine_tree_small,  at: [3.6, -17.2],  rot: 50}
+  - {model: pine_tree_small,  at: [16.6, -6.6],  rot: 50}
   - {model: pine_tree_small,  at: [-13, -11.5],  rot: 50}
   - {model: pine_tree_small,  at: [-9.5, 0.8]}
   - {model: pine_tree_small,  at: [7.8, 5.8],    rot: 50}
-  - {model: pine_tree_small,  at: [-7.8, -6.6]}
+  - {model: pine_tree_small,  at: [-8.6, -5.2]}
   - {model: pine_tree_small,  at: [13.5, 12],    rot: 20}
 
   # Pines outside the loop, so the train passes behind and in front of trees
@@ -207,23 +211,58 @@ layout:
   - {model: snowman, at: [27.0, -6.1], rot: -91, scale: 1.5}
   - {model: lamp_post, at: [28.0, -1.5], rot: -93}
 
+  # People watching the skaters from outside the rink (their backs to the track)...
+  - {model: villager_red, at: [-7.0, -16.5], rot: 157, scale: 1.60}
+  - {model: villager_teal, at: [-6.0, -16.9], rot: 160, scale: 1.60}
+  - {model: villager_blue, at: [-0.6, -17.9], rot: 178, scale: 1.60}
+  - {model: villager_mustard, at: [0.3, -17.9], rot: -179, scale: 1.10}
+  - {model: villager_green, at: [5.5, -17.0], rot: -162, scale: 1.60}
+  - {model: villager_mustard, at: [10.5, -14.5], rot: -144, scale: 1.60}
+  - {model: villager_red, at: [11.4, -13.8], rot: -140, scale: 1.15}
+  - {model: villager_teal, at: [14.7, -10.3], rot: -125, scale: 1.60}
+  # ...and from the plaza side
+  - {model: villager_green, at: [-1.9, -8.4], rot: -13, scale: 1.60}
+  - {model: villager_blue, at: [-1.3, -8.5], rot: -9, scale: 1.15}
+  - {model: villager_red, at: [0.2, -8.6], rot: 1, scale: 1.60}
+  # People in the plaza admiring the big tree
+  - {model: villager_teal, at: [2.6, -5.9], rot: -156, scale: 1.60}
+  - {model: villager_blue, at: [3.6, -5.6], rot: -147, scale: 1.60}
+  - {model: villager_red, at: [3.1, -6.7], rot: -155, scale: 1.10}
+  - {model: villager_mustard, at: [-5.5, 1.3], rot: 77, scale: 1.60}
+  - {model: villager_green, at: [5.3, -1.0], rot: -101, scale: 1.60}
+  - {model: villager_teal, at: [-5.0, 2.5], rot: 63, scale: 1.15}
+
 # --- Atmosphere -------------------------------------------------------------
 # Distances are in village metres. Remove a block (or set its count/strength to 0) to
 # switch that effect off.
 moon:
   path: "3d_models/moon.obj"
-  at: [-17, 23]        # map position; it hangs in the sky to the north-west
-  height: 27.0
-  diameter: 6.0
+  at: [-12, 16]        # map position; it hangs in the sky to the north-west
+  height: 24.0
+  diameter: 5.0
   rot: 200.0           # which face of the moon is towards the south
   brightness: 0.6      # it also gets the halo, which brightens it further
   spin_deg_per_sec: 0.0
+
+# A shooting star crosses the sky every `every` seconds, starting somewhere new and
+# heading in a new direction each time, always falling. Remove the block to switch it off.
+shooting_star:
+  every: 10.0            # seconds between stars
+  duration: 1.1          # seconds each one takes to cross
+  height: [29.0, 34.0]   # it starts somewhere between these heights
+  radius: 10.0           # and within this distance of the village centre (keeps it inside the globe)
+  travel: 20.0           # metres it covers
+  slope_deg: [8.0, 20.0]     # how steeply it falls: somewhere between these angles below level
+  tail: 10.0             # metres
+  size: 0.5              # metres across at the head
+  color: [0.60, 0.85, 1.0]
+  brightness: 1.8
 
 snow:
   count: 1400
   radius: 31.0         # flakes fall inside this distance of `centre`
   centre: [0, 0]
-  top: 26.0            # where they appear; they fade out as they reach the ground
+  top: 36.0            # where they appear; they fade out as they reach the ground
   fall_speed: 2.2      # metres per second, give or take 30%
   size: 0.17           # metres across, give or take 40%
   sway: 0.5            # how far each flake drifts from side to side
@@ -231,16 +270,34 @@ snow:
   color: [0.85, 0.90, 1.0]
 
 aurora:
-  strength: 0.5        # overall brightness; 0 turns it off
+  strength: 0.6        # overall brightness; 0 turns it off
   centre: [0, 0]
   low_color: [0.20, 1.0, 0.55]     # along the bright lower edge
   high_color: [0.55, 0.30, 0.95]   # where it fades out at the top
   # Each ribbon is a curtain hanging along an arc of a circle round `centre`.
   # Angles: 0 is east, 90 is north. These sit behind the village, seen from the south.
   ribbons:
-    - {radius: 27.0, start_deg: 15,  end_deg: 165, base_height: 19.0, height: 12.0}
-    - {radius: 33.0, start_deg: 40,  end_deg: 185, base_height: 23.0, height: 14.0}
-    - {radius: 23.0, start_deg: -10, end_deg: 110, base_height: 26.0, height: 10.0}
+    - {radius: 22.0, start_deg: 0,   end_deg: 180, base_height: 15.5, height: 11.5}
+    - {radius: 18.0, start_deg: 25,  end_deg: 200, base_height: 19.5, height: 12.0}
+    - {radius: 13.0, start_deg: -20, end_deg: 125, base_height: 23.5, height: 11.5}
+    - {radius: 8.0,  start_deg: 60,  end_deg: 220, base_height: 27.0, height: 10.0}
+
+# --- Snow globe -------------------------------------------------------------
+# A glass sphere over the whole village, standing on a wooden base. Remove the block (or
+# set enabled to false) to go back to an open village. Everything that should be inside
+# has to fit: the glass is `radius` from a centre about 7.5 m above the snow, so it is 39 m
+# tall in the middle and 63 m across at its widest. Snow and shooting stars are cut off at
+# the glass automatically; the moon and the aurora are placed by hand to stay inside.
+snow_globe:
+  enabled: true
+  radius: 31.5           # metres: the size of the glass sphere (it can't be less than ground_radius)
+  ground_radius: 30.6    # where the glass meets the snow (the snow disc is 30 m in radius)
+  opacity: 0.04          # how visible the glass is looking straight through it
+  rim: 0.45              # how much more visible towards the edge of the sphere
+  highlight: 0.8         # strength of the reflections on the glass
+  tint: [0.80, 0.90, 1.0]
+  base_model: globe_base
+  base_height: 4.2       # the village is lifted by this much so the base stands on the table
 
 # --- Lamp light -------------------------------------------------------------
 # Every lamp post in the layout lights the ground and objects around its lantern.
@@ -280,6 +337,29 @@ big_tree:
   star_pulse: 0.15       # how much the star's glow swells and fades; 0 holds it steady
   lights: "Lights"       # part of the model that is split into separate bulbs
   brightness: 1.5        # of a bulb that is on
+
+# --- Skaters ----------------------------------------------------------------
+# Skaters circle a loop on the rink: east along the outer arc, round a half-circle turn,
+# back west along the inner arc, and round again. The loop has to stay on the ice, which
+# is the arc from 232 to 338 degrees between 9.5 and 16.5 m from the centre (see
+# RINK_* in tools/blender/generate_village.py), and clear of the fisherman at its west end.
+skaters:
+  centre: [0, 0]
+  inner_radius: 11.0     # metres from the centre: the inner and outer arcs of the loop
+  outer_radius: 15.0
+  start_deg: 252.0       # where the arcs begin and end (0 is east, 270 is south)
+  end_deg: 326.0
+  height: 0.06           # top of the ice
+  sway_deg: 7.0          # lean from foot to foot
+  stride: 1.4            # seconds per sway
+  # speed in metres per second; lane in metres outside (+) or inside (-) the loop's
+  # centre line; start is how far round the loop (0 to 1) the skater begins
+  list:
+    - {model: skater_red,   speed: 3.4, lane: 0.0,  start: 0.00, scale: 1.6}
+    - {model: skater_blue,  speed: 2.6, lane: 0.9,  start: 0.22, scale: 1.6}
+    - {model: skater_green, speed: 4.2, lane: -0.8, start: 0.45, scale: 1.6}
+    - {model: skater_blue,  speed: 3.0, lane: -0.4, start: 0.63, scale: 1.1}
+    - {model: skater_red,   speed: 2.2, lane: 0.6,  start: 0.82, scale: 1.2}
 
 # --- Sleigh -----------------------------------------------------------------
 # Santa's sleigh and its reindeer fly a banked circle above the village, anticlockwise

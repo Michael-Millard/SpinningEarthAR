@@ -125,6 +125,29 @@ private:
     float bobPitchDeg_ = 7.0f;
     float bobPeriod_ = 0.9f;
 
+    // --- Skaters ---
+    // They circle a loop on the rink: out along one arc, round a half-circle turn, back
+    // along a smaller arc, and round again. All in map metres round skateCentre_.
+    struct Skater {
+        Model* model;
+        float speed;        // metres per second along the loop
+        float lane;         // metres outside (+) or inside (-) the loop's centre line
+        float start;        // 0..1 of the way round the loop at time 0
+        float scale;
+        float phase;        // offsets the side-to-side sway
+    };
+    std::vector<Skater> skaters_;
+    glm::vec2 skateCentre_{0.0f};
+    float skateInner_ = 11.0f;
+    float skateOuter_ = 15.0f;
+    float skateStartDeg_ = 252.0f;
+    float skateEndDeg_ = 326.0f;
+    float skateHeight_ = 0.06f;     // top of the ice
+    float skateSwayDeg_ = 7.0f;
+    float skateStride_ = 1.4f;      // seconds per left-right sway
+    void setupSkaters(const YAML::Node& skaters);
+    glm::mat4 skaterToVillage(const Skater& skater, float time) const;
+
     // Sleigh lights: lamps down both sides of the sleigh, and ropes strung with Christmas
     // lights running from the sleigh along each line of reindeer
     bool sleighLights_ = false;
@@ -307,6 +330,38 @@ private:
     glm::vec2 smokeSize_{0.5f, 2.4f};   // metres across, new and old
     float smokeOpacity_ = 0.45f;
     glm::vec3 smokeColor_{0.78f, 0.80f, 0.86f};
+
+    // Snow globe: a glass sphere over the whole village, standing on a base. The village
+    // is lifted by the height of the base so that the base, not the snow, sits on the table.
+    bool globe_ = false;
+    std::unique_ptr<Shader> globeShader_;
+    unsigned int globeVao_ = 0;
+    unsigned int globeVbo_ = 0;
+    int globeVertexCount_ = 0;
+    float globeLift_ = 0.0f;                // metres
+    float globeRadius_ = 0.0f;              // metres
+    float globeCentreHeight_ = 0.0f;        // metres above the snow
+    // True if a point (map x, y and height, in metres) is inside the glass, or there is no globe
+    bool insideGlobe(float x, float y, float height, float margin = 0.5f) const;
+    glm::vec3 globeTint_{0.80f, 0.90f, 1.0f};
+    float globeOpacity_ = 0.04f;
+    float globeRim_ = 0.45f;
+    float globeHighlight_ = 0.8f;
+    void setupGlobe(const YAML::Node& globe);
+    void drawGlobe(const glm::mat4& view, const glm::mat4& projection, const glm::mat4& villageToWorld);
+
+    // Shooting star: every so often a bright streak crosses the sky on a downward diagonal
+    float starEvery_ = 0.0f;                // seconds between stars; 0 turns them off
+    float starDuration_ = 1.1f;             // seconds each one lasts
+    glm::vec2 starHeight_{30.0f, 40.0f};    // metres: where it starts, somewhere in this range
+    float starRadius_ = 26.0f;              // metres from the centre it can start
+    float starTravel_ = 30.0f;              // metres it covers
+    glm::vec2 starSlopeDeg_{18.0f, 40.0f};  // how steeply it falls, somewhere in this range
+    float starTail_ = 9.0f;                 // metres
+    float starSize_ = 0.9f;                 // metres across at the head
+    glm::vec3 starColor_{0.60f, 0.85f, 1.0f};
+    float starBrightness_ = 1.8f;
+    void buildShootingStar(const glm::mat4& villageToWorld, const glm::vec3& right, const glm::vec3& up, float time);
 
     // Aurora: wavy curtains of light, each an arc of a circle in the sky
     struct AuroraRibbon {
