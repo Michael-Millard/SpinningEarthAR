@@ -1,0 +1,41 @@
+config/christmas.yaml
+  s_6900d6b425d383::t_8f302b19ad60eb 19,28,240-242,254,265,280-282,287-289,292
+  s_6900d6b425d383::t_cbaf718515955e 253,283-286,290-291,293-299
+tools/blender/generate_village.py
+  s_6900d6b425d383::t_cbaf718515955e 952-962,989,1105
+src/my_christmas_scene.cpp
+  s_6900d6b425d383::t_cbaf718515955e 83-84,136,1131-1153,1156-1191,1199-1227,1645-1649,1678
+  s_6900d6b425d383::t_8f302b19ad60eb 1105-1107,1154-1155,1192-1198,1605
+CREDITS.md
+  s_6900d6b425d383::t_7d433912cc973c 32
+shaders/globe.fs
+  s_6900d6b425d383::t_cbaf718515955e 1-39
+CHRISTMAS.md
+  s_6900d6b425d383::t_e1665c370eb4d7 151,179,187
+  s_6900d6b425d383::t_7d433912cc973c 96
+3d_models/christmas/village/globe_base.obj
+  s_6900d6b425d383::t_cbaf718515955e 1-5713
+shaders/globe.vs
+  s_6900d6b425d383::t_cbaf718515955e 1-20
+3d_models/christmas/village/globe_base.mtl
+  s_6900d6b425d383::t_cbaf718515955e 1-8
+include/my_christmas_scene.hpp
+  s_6900d6b425d383::t_cbaf718515955e 334-341,346-352
+  s_6900d6b425d383::t_8f302b19ad60eb 342-345
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "159ff1f06ada65294211448c90e9cffcd84f552c",
+  "prompts": {},
+  "sessions": {
+    "s_6900d6b425d383": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "df7af26d-6c83-408d-8645-ba2ea0dfa85f",
+        "model": "unknown"
+      },
+      "human_author": "Michael Millard <michaelmillard14@gmail.com>"
+    }
+  }
+}
