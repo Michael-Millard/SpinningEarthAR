@@ -107,7 +107,7 @@ To regenerate after editing the script (also re-renders the previews in `media/c
 |---|---|---|
 | 1 | Model loader fixes for the pack | Done |
 | 2 | Scene refactor, config switch, village layout, track loop | Done |
-| 3 | Glow and night tint | Next |
+| 3 | Glow and night tint | Done |
 | 4 | ArUco tracking: village on the marker | Done, checked on a synthetic marker image; not yet tried on the live webcam |
 | 5 | Motion: train round the track, sleigh and reindeer overhead | Not started |
 | 6 | Atmosphere: snow, aurora, moon, train smoke | Not started |
@@ -120,11 +120,12 @@ To regenerate after editing the script (also re-renders the previews in `media/c
 - **Track loop** laid from the kit's own connection data (where each piece ends and how far it turns), so other loop shapes are just a different `sequence` in the config. The scene warns if a sequence doesn't close.
 - **Village shader** (`shaders/village_shader.fs`): one directional light plus sky/ground ambient, tuned so snow doesn't blow out to flat white.
 - **Marker tracking** (`include/my_marker.hpp`, `src/my_marker.cpp`). Finds the marker with OpenCV's ArUco detector, solves for the camera pose, smooths it, and builds the projection from the camera's field of view so the village lines up with the webcam feed. When the marker is seen nearly head-on, where two tilts fit equally well, it keeps the one nearer the previous pose so the village doesn't flip. The scene owns the tracker; `main.cpp` just passes it the webcam frame.
+- **Night look.** The village is lit by cool moonlight, and the webcam feed is darkened, cooled and partly desaturated (`background_tint`, `background_saturation`) so the room reads as night. Meshes named `<asset>_glow` ignore the lighting and are drawn bright (`glow_brightness`).
+- **Bloom** (`shaders/fullscreen.vs`, `shaders/bloom.fs`). The glowing parts are drawn alone into a quarter-resolution image, with solid objects drawn black so they still hide the glow behind them; that image is blurred and added over the frame, giving each light a soft halo (`bloom_strength`, `bloom_spread`).
 - **Development aids:** `--no_camera`, `--snapshot_path` and `--camera_image_path`.
 
 ### Still to do
 
-3. **Glow and night tint.** Render `*_glow` meshes unlit and bright; darken and cool the webcam feed so they read as lit.
 4. **Marker tracking follow-ups.** Try it on the live webcam and tune `camera_fov_deg`; calibrate the camera properly if the estimate isn't good enough; consider a multi-marker board.
 5. **Motion.**
    - Train: follow the loop, with the engine and each cart steering separately round the curves (they are separate objects in the model) and the wheels turning.
@@ -136,6 +137,8 @@ To regenerate after editing the script (also re-renders the previews in `media/c
 
 - Sleigh follows the palm instead of flying a fixed loop, or switches between the two.
 - A faint green tint on snow and rooftops that pulses with the aurora.
+- Warm light spilling from windows and lamp posts onto the snow around them (the halo is only in the air for now).
+- The pack's decorated tree has no separate glow meshes, so its baubles don't shine. Could pick its lights out by colour, or add fairy lights of our own around it.
 - Soft blob shadows under objects (cheap) instead of real shadow rendering.
 - Chimney smoke puffs, a skater on the rink, carol singers by the tree.
 - Gifts dropping from the sleigh as it passes over houses.
@@ -144,6 +147,7 @@ To regenerate after editing the script (also re-renders the previews in `media/c
 ## Open questions
 
 - The marker is a single one on A4: an 8x8 grid of squares, labelled ID 30, 201.5 mm across the black square (being reprinted, the first print is scratched). The config assumes it is from `DICT_6X6_250`; this still needs confirming on the live webcam. If the terminal never prints "found marker 30", the dictionary is the first thing to check.
+- Is the night tint on the webcam feed the right strength for the room it will be shown in? It is tuned on a flat grey test image, not a real room.
 - The webcam's field of view is an estimate (55 degrees across the 640 x 480 frame). Is it close enough, or is a proper calibration needed?
 - How big should the village be relative to the marker? It is 1:100 for now: the 60 m ground disc is 60 cm wide on the table, three times the width of the marker.
 - A single marker is lost as soon as a hand or the edge of the frame covers part of it. Worth printing a small board of several markers later?
@@ -155,5 +159,6 @@ To regenerate after editing the script (also re-renders the previews in `media/c
   - macOS port: Apple Vision hand tracking, AVFoundation webcam, Retina fix (branch `macos-port`).
   - Chose the WillowBoxArt pack for characters, sleigh and train; added it locally and credited it.
   - Wrote `tools/blender/generate_village.py` and generated the first set of 16 village assets with preview renders.
+  - Step 3: night look. Moonlit village, darkened and cooled webcam feed, glowing windows, lanterns and fairy lights with a bloom halo.
   - Step 4: ArUco marker tracking. The village sits on the printed marker (`anchor: marker` in `config/christmas.yaml`); `anchor: hand` keeps the old view. Added `--camera_image_path`.
   - Steps 1 and 2: loader fixes, `Scene` classes, `scene` setting, `config/christmas.yaml` with the village layout and the train loop, village shader. Ground disc enlarged to 60 m with a level ring for the track.

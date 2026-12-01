@@ -234,7 +234,7 @@ int main(int argc, char** argv) {
         bgQuad.updateTexture(currentFrame);
 
         // Render background quad
-        bgQuad.render();
+        bgQuad.render(scene->backgroundTint(), scene->backgroundSaturation());
 
         // Virtual camera matrices
         frame.view = camera.getViewMatrix();

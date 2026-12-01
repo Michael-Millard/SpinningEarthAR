@@ -22,6 +22,11 @@ public:
     virtual ~Scene() = default;
     virtual const char* name() const = 0;
     virtual void render(const FrameContext& frame) = 0;
+
+    // How the webcam feed behind the scene is graded: a colour multiplier and a
+    // saturation (1 = unchanged). A night scene darkens and cools the feed.
+    virtual glm::vec3 backgroundTint() const { return glm::vec3(1.0f); }
+    virtual float backgroundSaturation() const { return 1.0f; }
 };
 
 #endif // MY_SCENE_HPP

@@ -34,10 +34,22 @@ spin_start_deg: 0.0
 # Directions are in village space: x east, y up, z south. Colours are RGB, 0 to 1.
 vertex_shader_path: "shaders/earth_shader.vs"
 fragment_shader_path: "shaders/village_shader.fs"
+# These are night values: cool moonlight, so the lit windows and lanterns stand out.
+# Daytime was light [0.48, 0.45, 0.40], sky [0.50, 0.55, 0.66], ground [0.30, 0.31, 0.36].
 light_direction: [0.45, 1.0, 0.6]    # towards the light
-light_color: [0.48, 0.45, 0.40]
-sky_color: [0.50, 0.55, 0.66]        # ambient on surfaces facing up
-ground_color: [0.30, 0.31, 0.36]     # ambient on surfaces facing down
+light_color: [0.20, 0.24, 0.34]
+sky_color: [0.20, 0.25, 0.38]        # ambient on surfaces facing up
+ground_color: [0.10, 0.11, 0.17]     # ambient on surfaces facing down
+
+# --- Night look -------------------------------------------------------------
+# The webcam feed is darkened and cooled so the room reads as night. Set the tint to
+# [1, 1, 1] and the saturation to 1 to leave the feed alone.
+background_tint: [0.30, 0.36, 0.52]
+background_saturation: 0.6
+# Windows, lanterns and fairy lights (meshes named <asset>_glow) ignore the lighting.
+glow_brightness: 1.25                # 1 draws them in their own colours; higher is brighter
+bloom_strength: 1.8                  # soft halo around them; 0 turns it off
+bloom_spread: 1.6                    # how far the halo reaches
 
 # --- Models -----------------------------------------------------------------
 # Generated village assets are found by name in this folder (<name>.obj).

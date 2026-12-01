@@ -16,6 +16,8 @@ uniform vec3 lightColor;
 uniform vec3 skyColor;      // ambient on surfaces facing up
 uniform vec3 groundColor;   // ambient on surfaces facing down
 uniform vec3 upDir;         // the village's up direction in world space
+uniform float lit;          // 1 for ordinary surfaces, 0 for ones that ignore the lighting
+uniform float emissive;     // brightness of surfaces that give off their own light (0 for the rest)
 
 void main()
 {
@@ -25,5 +27,7 @@ void main()
     vec3 ambient = mix(groundColor, skyColor, 0.5 + 0.5 * dot(norm, normalize(upDir)));
     vec3 diffuse = lightColor * max(dot(norm, normalize(lightDir)), 0.0);
 
-    FragColor = vec4(color * (ambient + diffuse), 1.0);
+    // Ordinary surface: lit 1, emissive 0. Glowing part: lit 0, emissive > 0.
+    // Both 0 draws black, which is how solid objects hide the glow behind them in the bloom pass.
+    FragColor = vec4(color * (lit * (ambient + diffuse) + emissive), 1.0);
 }

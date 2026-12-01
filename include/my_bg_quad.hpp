@@ -13,7 +13,8 @@ public:
 
     void initialize();
     void updateTexture(const cv::Mat& frame);
-    void render();
+    // The tint multiplies the webcam feed and saturation fades its colours (1 = unchanged)
+    void render(const glm::vec3& tint = glm::vec3(1.0f), float saturation = 1.0f);
 
 private:
     Shader bgShader_;

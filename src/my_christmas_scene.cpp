@@ -40,7 +40,12 @@ glm::vec2 vec2Or(const YAML::Node& node, const char* key, glm::vec2 fallback) {
 
 } // namespace
 
-ChristmasScene::~ChristmasScene() = default;
+ChristmasScene::~ChristmasScene() {
+    glDeleteFramebuffers(2, bloomFbo_);
+    glDeleteTextures(2, bloomTex_);
+    glDeleteRenderbuffers(1, &bloomDepth_);
+    glDeleteVertexArrays(1, &fullscreenVao_);
+}
 
 ChristmasScene::ChristmasScene(const CLIOptions& options) {
     YAML::Node config = YAML::LoadFile(options.christmasConfigPath);
@@ -58,6 +63,19 @@ ChristmasScene::ChristmasScene(const CLIOptions& options) {
     lightColor_ = vec3Or(config, "light_color", lightColor_);
     skyColor_ = vec3Or(config, "sky_color", skyColor_);
     groundColor_ = vec3Or(config, "ground_color", groundColor_);
+
+    backgroundTint_ = vec3Or(config, "background_tint", backgroundTint_);
+    backgroundSaturation_ = valueOr(config, "background_saturation", backgroundSaturation_);
+    glowBrightness_ = valueOr(config, "glow_brightness", glowBrightness_);
+    bloomStrength_ = valueOr(config, "bloom_strength", bloomStrength_);
+    bloomSpread_ = valueOr(config, "bloom_spread", bloomSpread_);
+    bloomPasses_ = std::max(1, valueOr(config, "bloom_passes", bloomPasses_));
+    if (bloomStrength_ > 0.0f) {
+        bloomShader_ = std::make_unique<Shader>(
+            valueOr(config, "bloom_vertex_shader_path", std::string("shaders/fullscreen.vs")).c_str(),
+            valueOr(config, "bloom_fragment_shader_path", std::string("shaders/bloom.fs")).c_str());
+        glGenVertexArrays(1, &fullscreenVao_);
+    }
 
     const std::string anchor = valueOr(config, "anchor", std::string("hand"));
     if (anchor == "marker") {
@@ -283,8 +301,128 @@ void ChristmasScene::render(const FrameContext& frame) {
     shader_->setVec3("skyColor", skyColor_);
     shader_->setVec3("groundColor", groundColor_);
 
+    drawInstances(villageToWorld, Pass::Colour);
+    if (bloomStrength_ > 0.0f) {
+        renderBloom(villageToWorld);
+    }
+}
+
+// Parts that give off light are separate meshes named "<asset>_glow"
+bool ChristmasScene::isGlowMesh(const Mesh& mesh) {
+    auto endsWithGlow = [](const std::string& name) {
+        static const std::string suffix = "_glow";
+        return name.size() >= suffix.size()
+            && name.compare(name.size() - suffix.size(), suffix.size(), suffix) == 0;
+    };
+    return endsWithGlow(mesh.meshName_) || endsWithGlow(mesh.nodeName_);
+}
+
+// Expects shader_ to be in use with the view, projection and lighting already set.
+// Pass::GlowOnly draws everything else black, so solid objects still hide the glow behind them.
+void ChristmasScene::drawInstances(const glm::mat4& villageToWorld, Pass pass) {
+    const float litForSolid = pass == Pass::Colour ? 1.0f : 0.0f;
     for (const Instance& instance : instances_) {
         shader_->setMat4("model", villageToWorld * instance.transform);
-        instance.model->draw(*shader_);
+        for (Mesh& mesh : instance.model->meshes()) {
+            const bool glow = isGlowMesh(mesh);
+            shader_->setFloat("lit", glow ? 0.0f : litForSolid);
+            shader_->setFloat("emissive", glow ? glowBrightness_ : 0.0f);
+            mesh.draw(*shader_);
+        }
     }
+}
+
+void ChristmasScene::resizeBloomTargets(int width, int height) {
+    if (width == bloomWidth_ && height == bloomHeight_) return;
+    bloomWidth_ = width;
+    bloomHeight_ = height;
+
+    if (!bloomFbo_[0]) {
+        glGenFramebuffers(2, bloomFbo_);
+        glGenTextures(2, bloomTex_);
+        glGenRenderbuffers(1, &bloomDepth_);
+    }
+    glBindRenderbuffer(GL_RENDERBUFFER, bloomDepth_);
+    glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT24, width, height);
+    glBindRenderbuffer(GL_RENDERBUFFER, 0);
+
+    for (int i = 0; i < 2; ++i) {
+        glBindTexture(GL_TEXTURE_2D, bloomTex_[i]);
+        // Floating point, so glow brighter than 1 survives until it is added to the screen
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB16F, width, height, 0, GL_RGB, GL_FLOAT, nullptr);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+
+        glBindFramebuffer(GL_FRAMEBUFFER, bloomFbo_[i]);
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, bloomTex_[i], 0);
+        if (i == 0) {
+            glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, bloomDepth_);
+        }
+        if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
+            std::cout << "Christmas scene: bloom framebuffer " << i << " is incomplete; halo disabled" << std::endl;
+            bloomStrength_ = 0.0f;
+        }
+    }
+    glBindTexture(GL_TEXTURE_2D, 0);
+}
+
+// Halo around the glowing parts: draw them alone into a small off-screen image, blur it,
+// and add the result over the frame. Expects shader_ in use, as left by render().
+void ChristmasScene::renderBloom(const glm::mat4& villageToWorld) {
+    GLint viewport[4];
+    GLint screenFbo = 0;
+    glGetIntegerv(GL_VIEWPORT, viewport);
+    glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &screenFbo);
+
+    const int kDownscale = 4;
+    resizeBloomTargets(std::max(1, viewport[2] / kDownscale), std::max(1, viewport[3] / kDownscale));
+    if (bloomStrength_ <= 0.0f) {
+        glBindFramebuffer(GL_FRAMEBUFFER, screenFbo);
+        return;
+    }
+
+    // 1. Glowing parts only, hidden where something solid is in front
+    glBindFramebuffer(GL_FRAMEBUFFER, bloomFbo_[0]);
+    glViewport(0, 0, bloomWidth_, bloomHeight_);
+    glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
+    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    drawInstances(villageToWorld, Pass::GlowOnly);
+
+    // 2. Blur, alternating horizontal and vertical between the two targets
+    glDisable(GL_DEPTH_TEST);
+    bloomShader_->use();
+    bloomShader_->setInt("image", 0);
+    bloomShader_->setFloat("gain", 1.0f);
+    glActiveTexture(GL_TEXTURE0);
+    glBindVertexArray(fullscreenVao_);
+    for (int pass = 0; pass < bloomPasses_; ++pass) {
+        // Later passes reach further, which gives a wide, soft falloff
+        const float reach = bloomSpread_ * static_cast<float>(pass + 1);
+        glBindFramebuffer(GL_FRAMEBUFFER, bloomFbo_[1]);
+        glBindTexture(GL_TEXTURE_2D, bloomTex_[0]);
+        bloomShader_->setVec2("texelStep", reach / bloomWidth_, 0.0f);
+        glDrawArrays(GL_TRIANGLES, 0, 3);
+
+        glBindFramebuffer(GL_FRAMEBUFFER, bloomFbo_[0]);
+        glBindTexture(GL_TEXTURE_2D, bloomTex_[1]);
+        bloomShader_->setVec2("texelStep", 0.0f, reach / bloomHeight_);
+        glDrawArrays(GL_TRIANGLES, 0, 3);
+    }
+
+    // 3. Add the blurred glow over the frame
+    glBindFramebuffer(GL_FRAMEBUFFER, screenFbo);
+    glViewport(viewport[0], viewport[1], viewport[2], viewport[3]);
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_ONE, GL_ONE);
+    glBindTexture(GL_TEXTURE_2D, bloomTex_[0]);
+    bloomShader_->setVec2("texelStep", 0.0f, 0.0f);
+    bloomShader_->setFloat("gain", bloomStrength_);
+    glDrawArrays(GL_TRIANGLES, 0, 3);
+
+    glDisable(GL_BLEND);
+    glEnable(GL_DEPTH_TEST);
+    glBindVertexArray(0);
+    glBindTexture(GL_TEXTURE_2D, 0);
 }
