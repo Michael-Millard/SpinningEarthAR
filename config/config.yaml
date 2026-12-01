@@ -5,6 +5,10 @@
 scene: earth
 christmas_config_path: "config/christmas.yaml"
 
+# Press 'r' in the window to start recording a video, and 'r' again to stop.
+# Videos are saved in this folder as recording_<date>_<time>.mp4
+record_dir: "recordings"
+
 # Screen params
 screen_width: 640
 screen_height: 480

@@ -38,6 +38,7 @@ public:
     bool isLoaded() const { return !meshes_.empty(); }
 
     const std::vector<Mesh>& meshes() const { return meshes_; }
+    std::vector<Mesh>& meshes() { return meshes_; }
 
     // Axis-aligned bounds of the whole model, in model space
     glm::vec3 boundsMin() const { return boundsMin_; }

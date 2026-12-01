@@ -38,14 +38,27 @@ find_package(OpenGL REQUIRED)
 
 # OpenCV (4.x or 5.x; no version in find_package, since OpenCV's config rejects other major versions)
 # (the dnn module is only needed for the YOLO hand detector, which macOS doesn't use)
-if(APPLE)
-    find_package(OpenCV REQUIRED COMPONENTS core imgproc imgcodecs highgui videoio)
-else()
-    find_package(OpenCV REQUIRED COMPONENTS core imgproc imgcodecs highgui videoio dnn)
+set(MY_OPENCV_COMPONENTS core imgproc imgcodecs highgui videoio)
+if(NOT APPLE)
+    list(APPEND MY_OPENCV_COMPONENTS dnn)
 endif()
+find_package(OpenCV REQUIRED COMPONENTS ${MY_OPENCV_COMPONENTS})
 
 if(OpenCV_VERSION VERSION_LESS 4.0)
     message(FATAL_ERROR "OpenCV 4.0 or newer is required (found ${OpenCV_VERSION})")
+endif()
+
+# Marker tracking needs the ArUco detector (in objdetect since 4.7) and the pose solver
+# (calib3d in 4.x, geometry in 5.x). Older versions build without marker tracking.
+if(OpenCV_VERSION VERSION_LESS 4.7)
+    message(WARNING "OpenCV ${OpenCV_VERSION} has no ArUco detector in objdetect: building without marker tracking")
+else()
+    if(OpenCV_VERSION VERSION_LESS 5.0)
+        list(APPEND MY_OPENCV_COMPONENTS objdetect calib3d)
+    else()
+        list(APPEND MY_OPENCV_COMPONENTS objdetect geometry)
+    endif()
+    find_package(OpenCV REQUIRED COMPONENTS ${MY_OPENCV_COMPONENTS})
 endif()
 
 # GLM (header-only; found via its CMake package where one is installed)
@@ -65,6 +78,8 @@ target_sources(MillSpinningGlobe PRIVATE
     src/my_webcam.cpp
     src/my_cli.cpp
     src/my_bg_quad.cpp
+    src/my_marker.cpp
+    src/my_recorder.cpp
     src/my_earth_scene.cpp
     src/my_christmas_scene.cpp
 )

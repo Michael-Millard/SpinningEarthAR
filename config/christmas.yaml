@@ -5,9 +5,26 @@
 # from above. Models face south (-y) at rot 0; a model at [x, y] faces the plaza with
 # rot = atan2(-x, y).
 
-# --- View -------------------------------------------------------------------
-# Until marker tracking gives the village a real pose, it follows the hand, tipped
-# towards the camera and slowly spinning.
+# --- Anchor -----------------------------------------------------------------
+# marker: the village sits on a printed ArUco marker lying on the table.
+# hand:   the village follows your palm (see "Hand view" below).
+# Without a webcam (--no_camera) the hand view is always used.
+anchor: marker
+
+marker:
+  dictionary: "6x6_250"      # ArUco dictionary the marker was printed from
+  id: 30
+  side_mm: 201.5             # printed side length of the black square
+  camera_fov_deg: 55.0       # horizontal field of view of the webcam frame; an estimate until the camera is calibrated
+  village_scale: 0.01        # table metres per village metre: 0.01 is 1:100, a 60 cm wide village
+  rot_deg: 0.0               # turns the village on the marker; at 0, north is the top of the marker
+  centre: [0, 0]             # map point that sits on the middle of the marker
+  smoothing_seconds: 0.08    # steadies the pose; higher is calmer but lags more, 0 is off
+  hold_seconds: 0.4          # keep drawing this long after the marker drops out of view
+
+# --- Hand view --------------------------------------------------------------
+# With `anchor: hand` the village follows the hand, tipped towards the camera and
+# slowly spinning.
 units_per_metre: 0.26        # world units per metre of village (overall size on screen)
 tilt_deg: 30.0
 spin_deg_per_sec: 6.0
@@ -17,10 +34,22 @@ spin_start_deg: 0.0
 # Directions are in village space: x east, y up, z south. Colours are RGB, 0 to 1.
 vertex_shader_path: "shaders/earth_shader.vs"
 fragment_shader_path: "shaders/village_shader.fs"
+# These are night values: cool moonlight, so the lit windows and lanterns stand out.
+# Daytime was light [0.48, 0.45, 0.40], sky [0.50, 0.55, 0.66], ground [0.30, 0.31, 0.36].
 light_direction: [0.45, 1.0, 0.6]    # towards the light
-light_color: [0.48, 0.45, 0.40]
-sky_color: [0.50, 0.55, 0.66]        # ambient on surfaces facing up
-ground_color: [0.30, 0.31, 0.36]     # ambient on surfaces facing down
+light_color: [0.20, 0.24, 0.34]
+sky_color: [0.20, 0.25, 0.38]        # ambient on surfaces facing up
+ground_color: [0.10, 0.11, 0.17]     # ambient on surfaces facing down
+
+# --- Night look -------------------------------------------------------------
+# The webcam feed is darkened and cooled so the room reads as night. Set the tint to
+# [1, 1, 1] and the saturation to 1 to leave the feed alone.
+background_tint: [0.30, 0.36, 0.52]
+background_saturation: 0.6
+# Windows, lanterns and fairy lights (meshes named <asset>_glow) ignore the lighting.
+glow_brightness: 1.25                # 1 draws them in their own colours; higher is brighter
+bloom_strength: 1.8                  # soft halo around them; 0 turns it off
+bloom_spread: 1.6                    # how far the halo reaches
 
 # --- Models -----------------------------------------------------------------
 # Generated village assets are found by name in this folder (<name>.obj).
@@ -125,7 +154,6 @@ layout:
   - {model: pine_tree_small,  at: [21, -17.5],    rot: 35}
 
   # Characters and gifts from the pack, around the big tree (scaled up so they read at village size)
-  - {model: santa,       at: [2.6, -4.4],  rot: -31,  scale: 1.8}
   - {model: elf,         at: [-2.4, -4.6], rot: 28,   scale: 1.8}
   - {model: gingerbread, at: [0.2, -5.2],  rot: 0,    scale: 1.6}
   - {model: snowman,     at: [4.6, -6.8],  rot: -34,  scale: 1.5}
@@ -139,10 +167,175 @@ layout:
   - {model: gift_box_1,  at: [1.6, 3.4],   rot: 200,  scale: 1.8}
   - {model: candy_cane,  at: [-4.3, 0.2],  rot: 90,   scale: 2.0}
 
-  # Sleigh and reindeer parked by the chapel until they learn to fly
-  - {model: sleigh,   at: [5.5, 8.6],  rot: 115, scale: 1.3}
-  - {model: reindeer, at: [2.2, 9.6],  rot: 110, scale: 1.3}
-  - {model: reindeer, at: [0.1, 10.4], rot: 110, scale: 1.3}
+  # Piles of presents on the outskirts, outside the track in the gaps between the trees,
+  # each with a snowman and a lamp post to light it
+  - {model: gift_sack, at: [-3.3, 27.2], rot: -38, scale: 1.7}
+  - {model: gift_box_3, at: [-4.4, 27.5], rot: 11, scale: 2.2}
+  - {model: gift_bag_1, at: [-2.6, 27.8], rot: -36, scale: 2.2}
+  - {model: candy_cane, at: [-3.6, 26.3], rot: 14, scale: 2.0}
+  - {model: gift_box_2, at: [-2.8, 26.5], rot: -31, scale: 2.0}
+  - {model: snowman, at: [-1.1, 27.7], rot: 14, scale: 1.5}
+  - {model: lamp_post, at: [-5.8, 27.4], rot: 12}
+  - {model: gift_box_1, at: [-25.9, 9.4], rot: 56, scale: 2.2}
+  - {model: gift_bag_2, at: [-26.0, 10.5], rot: 101, scale: 2.2}
+  - {model: candy_cane, at: [-26.7, 8.8], rot: 62, scale: 2.0}
+  - {model: gift_box_3, at: [-25.0, 9.5], rot: 106, scale: 2.2}
+  - {model: gift_bag_1, at: [-25.4, 8.7], rot: 65, scale: 2.2}
+  - {model: gift_sack, at: [-27.0, 10.0], rot: 111, scale: 1.7}
+  - {model: snowman, at: [-26.9, 7.3], rot: 63, scale: 1.5}
+  - {model: lamp_post, at: [-25.6, 11.9], rot: 65}
+  - {model: gift_box_3, at: [-23.6, -13.7], rot: 137, scale: 2.2}
+  - {model: gift_box_1, at: [-23.5, -14.7], rot: 96, scale: 2.2}
+  - {model: gift_box_3, at: [-24.5, -13.2], rot: 139, scale: 2.2}
+  - {model: gift_bag_2, at: [-22.7, -13.5], rot: 99, scale: 2.2}
+  - {model: candy_cane, at: [-23.2, -12.8], rot: 144, scale: 2.0}
+  - {model: snowman, at: [-25.0, -11.8], rot: 127, scale: 1.5}
+  - {model: lamp_post, at: [-22.9, -16.0], rot: 125}
+  - {model: gift_sack, at: [5.7, -26.9], rot: 150, scale: 1.7}
+  - {model: gift_box_4, at: [4.8, -27.5], rot: -165, scale: 2.2}
+  - {model: gift_bag_2, at: [6.7, -27.2], rot: 156, scale: 2.2}
+  - {model: gift_box_1, at: [5.2, -26.1], rot: -160, scale: 2.2}
+  - {model: gift_box_3, at: [6.1, -26.1], rot: 159, scale: 2.2}
+  - {model: gift_bag_1, at: [5.8, -28.1], rot: -155, scale: 2.2}
+  - {model: snowman, at: [8.0, -26.6], rot: -175, scale: 1.5}
+  - {model: lamp_post, at: [3.5, -27.9], rot: -173}
+  - {model: gift_box_4, at: [27.1, -3.8], rot: -109, scale: 2.2}
+  - {model: gift_sack, at: [27.7, -2.9], rot: -60, scale: 1.7}
+  - {model: gift_box_1, at: [27.5, -4.7], rot: -107, scale: 2.2}
+  - {model: gift_box_4, at: [26.3, -3.3], rot: -57, scale: 2.2}
+  - {model: gift_bag_2, at: [26.3, -4.2], rot: -102, scale: 2.2}
+  - {model: snowman, at: [27.0, -6.1], rot: -91, scale: 1.5}
+  - {model: lamp_post, at: [28.0, -1.5], rot: -93}
+
+# --- Atmosphere -------------------------------------------------------------
+# Distances are in village metres. Remove a block (or set its count/strength to 0) to
+# switch that effect off.
+moon:
+  path: "3d_models/moon.obj"
+  at: [-17, 23]        # map position; it hangs in the sky to the north-west
+  height: 27.0
+  diameter: 6.0
+  rot: 200.0           # which face of the moon is towards the south
+  brightness: 0.6      # it also gets the halo, which brightens it further
+  spin_deg_per_sec: 0.0
+
+snow:
+  count: 1400
+  radius: 31.0         # flakes fall inside this distance of `centre`
+  centre: [0, 0]
+  top: 26.0            # where they appear; they fade out as they reach the ground
+  fall_speed: 2.2      # metres per second, give or take 30%
+  size: 0.17           # metres across, give or take 40%
+  sway: 0.5            # how far each flake drifts from side to side
+  opacity: 0.85
+  color: [0.85, 0.90, 1.0]
+
+aurora:
+  strength: 0.5        # overall brightness; 0 turns it off
+  centre: [0, 0]
+  low_color: [0.20, 1.0, 0.55]     # along the bright lower edge
+  high_color: [0.55, 0.30, 0.95]   # where it fades out at the top
+  # Each ribbon is a curtain hanging along an arc of a circle round `centre`.
+  # Angles: 0 is east, 90 is north. These sit behind the village, seen from the south.
+  ribbons:
+    - {radius: 27.0, start_deg: 15,  end_deg: 165, base_height: 19.0, height: 12.0}
+    - {radius: 33.0, start_deg: 40,  end_deg: 185, base_height: 23.0, height: 14.0}
+    - {radius: 23.0, start_deg: -10, end_deg: 110, base_height: 26.0, height: 10.0}
+
+# --- Lamp light -------------------------------------------------------------
+# Every lamp post in the layout lights the ground and objects around its lantern.
+lamp_light:
+  models: [lamp_post]
+  height: 3.3            # metres from the base of the post up to the lantern
+  radius: 10.0           # how far the light reaches before it has faded to nothing
+  strength: 0.9          # brightness right beside the lamp
+  color: [1.0, 0.78, 0.45]
+
+# --- Tree lights ------------------------------------------------------------
+# A string of coloured bulbs wound round every tree of the listed models. Each string
+# steps through `patterns` in order, and each tree starts at a different point in the
+# cycle. Remove the block to switch the lights off.
+tree_lights:
+  models: [pine_tree_small, pine_tree_medium, pine_tree_tall]
+  spacing: 0.45          # metres between bulbs along the string
+  turns_per_metre: 0.9   # how tightly the string winds: turns per metre of height
+  from: 0.22             # where the string starts and ends, as a fraction of the tree's height
+  to: 0.93
+  size: 0.22             # metres across
+  brightness: 1.4
+  colors: [[1.0, 0.20, 0.15], [1.0, 0.75, 0.20], [0.20, 0.90, 0.35], [0.25, 0.55, 1.0]]
+  pattern_seconds: 6.0   # how long each pattern runs
+  # steady: all on. alternate: odd and even bulbs swap. chase: a lit stretch runs up the
+  # string. fade: all breathe in and out. twinkle: random flicker. colours: one colour at a time.
+  patterns: [steady, alternate, chase, fade, twinkle, colours]
+
+# --- Big tree ---------------------------------------------------------------
+# The decorated tree in the plaza. Its star glows, and the bulbs on its string of lights
+# blink through the same `patterns` as the pines above. Remove the block to leave the
+# tree as it comes.
+big_tree:
+  model: christmas_tree
+  star: "Star"           # part of the model that glows (matched by name)
+  star_brightness: 1.3
+  star_pulse: 0.15       # how much the star's glow swells and fades; 0 holds it steady
+  lights: "Lights"       # part of the model that is split into separate bulbs
+  brightness: 1.5        # of a bulb that is on
+
+# --- Sleigh -----------------------------------------------------------------
+# Santa's sleigh and its reindeer fly a banked circle above the village, anticlockwise
+# seen from above. Distances are in village metres.
+sleigh:
+  model: sleigh
+  rider: santa
+  team: reindeer
+  scale: 1.3
+  centre: [0, 0]
+  radius: 15.0
+  height: 16.0         # above the ground; the big tree is about 12 m tall
+  deg_per_sec: 20.0    # 18 seconds a lap
+  start_deg: 200.0     # where on the circle the sleigh is at time 0 (0 is east, 90 is north)
+  bank_deg: 14.0       # lean into the turn
+  wave_height: 1.2     # the path rises and falls this much, twice a lap
+  rider_offset: [0.0, 0.55, -0.35]   # Santa's place in the sleigh: right, up, forward
+  rider_scale: 1.0
+  pairs: 3             # reindeer, two abreast
+  lead: 3.6            # sleigh to the first pair
+  spacing: 2.9         # between pairs
+  pair_gap: 1.5        # between the two reindeer in a pair
+  bob_height: 0.3      # the reindeer's gallop: up and down, and nodding
+  bob_pitch_deg: 7.0
+  bob_period: 0.9      # seconds
+  # Golden sparkles shed from the back of the sleigh, drifting down and twinkling out.
+  # Remove the block (or set count to 0) to switch the trail off.
+  trail:
+    count: 260
+    life: 2.8                        # seconds a sparkle lasts, so the trail is this long in time
+    from: [0.0, 0.7, -1.6]           # back of the sleigh: sideways, up, forward (metres, before `scale`)
+    spread: 0.8                      # how far sparkles scatter from the line of flight
+    fall: 0.6                        # metres per second they sink
+    size: [0.32, 0.06]               # metres across when new and when about to vanish
+    color: [1.0, 0.80, 0.30]
+    brightness: 1.6
+  # Lamps down both sides of the sleigh, and ropes strung with Christmas lights from the
+  # sleigh along each line of reindeer. Points are in metres on the model before `scale`:
+  # sideways (mirrored for the other side), up, forward.
+  lights:
+    enabled: true
+    self_light: 0.4                  # warm light on the sleigh, Santa and the reindeer, as if from the lamps
+    lamp_color: [1.0, 0.80, 0.45]
+    lamps_per_side: 4
+    lamp_back: [1.0, 0.35, -1.15]    # the row of lamps runs between these two points
+    lamp_front: [1.0, 0.35, 1.0]
+    lamp_brightness: 1.3
+    lamp_size: 0.28
+    lamp_beam: 0.16                  # the soft pool of light under each lamp; 0 turns it off
+    rope_from: [0.45, 0.75, 1.5]     # where each rope leaves the sleigh
+    rope_on_reindeer: [0.0, 1.05, 0.0]   # where it meets each reindeer's back
+    rope_width: 0.05
+    rope_sag: 0.25                   # how far each span dips in the middle
+    rope_color: [0.45, 0.30, 0.16]
+    rope_bulb_spacing: 0.45          # these bulbs use the colours and patterns from tree_lights
+    rope_bulb_size: 0.2
 
 # --- Train track ------------------------------------------------------------
 # A rounded octagon built from the pack's modular track kit: eight long straights joined
@@ -181,6 +374,31 @@ track:
     - curve_45_wide_r
   train:
     path: "3d_models/christmas/willowboxart/FBX/Train/WBA_Vehicle_Train.fbx"
-    on_piece: 4          # index into `sequence` of the piece the train is parked on
+    on_piece: 4          # index into `sequence` of the piece the train starts on
+    speed: 5.0           # village metres per second; 0 parks it
+    # Parts of the model that steer on their own round the curves, by object name
+    cars: ["Engine", "GiftCart", "PassengerCart", "Coupler_01", "Coupler_02"]
+    wheel_name: "Wheel"  # objects with this in their name roll
+    # Christmas lights along both sides of each car (colours and patterns from
+    # tree_lights), a headlamp, and some warm light on the train itself
+    lights:
+      enabled: true
+      self_light: 0.4          # how strongly the train is lit by its own lights
+      bulb_spacing: 0.5        # village metres between bulbs
+      bulb_height: 0.62        # how far up each car's side the string runs (0 bottom, 1 top)
+      bulb_size: 0.18
+      headlamp_height_cm: 19.0 # height of the lamp on the engine's front, in the model's cm
+      headlamp_brightness: 1.6
+      headlamp_size: 0.45
+      headlamp_beam: 0.25      # the glow thrown ahead of the engine; 0 turns it off
+    smoke:
+      enabled: true
+      chimney_cm: [-69.0, 32.0, 0.0]   # top of the chimney in the train model: x (front is -x), up, sideways
+      puffs: 36
+      life: 3.0          # seconds a puff lasts
+      rise: 1.6          # metres per second
+      size: [0.5, 2.4]   # metres across when new and when about to vanish
+      opacity: 0.45
+      color: [0.78, 0.80, 0.86]
     rail_top_cm: 9.0     # height of the rail tops above the track's snap point
     reverse: false

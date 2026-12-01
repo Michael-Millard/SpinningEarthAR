@@ -40,7 +40,7 @@ To build and run SpinningEarthAR, ensure you have the following dependencies ins
 
 - **C++ Compiler**: A compiler that supports C++17 or later (e.g., GCC 7.3+, Clang 6.0+, MSVC 2017+).
 - **CMake**: Version 3.14 or higher.
-- **OpenCV**: Version 4.X, built with the DNN module enabled.
+- **OpenCV**: Version 4.X, built with the DNN module enabled. The Christmas scene's marker tracking needs 4.7 or newer; older versions build without it.
 - **OpenGL**: A graphics card and driver that support OpenGL 3.3 or higher.
 - **GLFW**: For window and input management.
 - **GLAD**: For loading OpenGL function pointers.
@@ -82,7 +82,10 @@ The defaults in config.yaml are pretty good. You shouldn't need to modify parame
 - `--scene <earth|christmas>`: Scene to draw over the webcam feed (default: earth). See [CHRISTMAS.md](CHRISTMAS.md) for the Christmas village.
 - `--christmas_config_path <string>`: Christmas scene layout file (default: config/christmas.yaml).
 - `--no_camera`: Run without a webcam: plain background, no hand tracking.
+- `--camera_image_path <string>`: Use a still image in place of the webcam (no hand tracking).
 - `--snapshot_path <string>`: Save one frame to this image file, then exit.
+- `--record_dir <string>`: Folder for videos recorded with the `r` key (default: recordings).
+- `--record_on_start`: Start recording straight away.
 - `--snapshot_after <float>`: Seconds to wait before the snapshot (default: 1.0).
 - `--webcam_name <string>`: Name of the webcam (default: Webcam).
 - `--device_name <string>`: Device name (default: /dev/video0).

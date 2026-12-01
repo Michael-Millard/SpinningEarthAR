@@ -75,11 +75,13 @@ void BackgroundQuad::updateTexture(const cv::Mat& frame) {
     glBindTexture(GL_TEXTURE_2D, 0);
 }
 
-void BackgroundQuad::render() {
+void BackgroundQuad::render(const glm::vec3& tint, float saturation) {
     if (camW_ > 0 && camH_ > 0) {
         glDisable(GL_DEPTH_TEST);
         bgShader_.use();
         bgShader_.setInt("uFrame", 0);
+        bgShader_.setVec3("uTint", tint);
+        bgShader_.setFloat("uSaturation", saturation);
         glActiveTexture(GL_TEXTURE0);
         glBindTexture(GL_TEXTURE_2D, webcamTex_);
         glBindVertexArray(bgVAO_);

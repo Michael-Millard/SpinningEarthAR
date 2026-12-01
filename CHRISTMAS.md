@@ -9,13 +9,30 @@ Working notes for the Christmas scene: the idea, what's decided, what exists, an
 ## Running it
 
 ```bash
-make run ARGS="--scene christmas"                 # over the webcam; the village follows your palm
+make run ARGS="--scene christmas"                 # over the webcam; the village sits on the printed marker
 make run ARGS="--scene christmas --no_camera"     # plain background, no webcam needed
 # Save one frame to an image and exit (handy for checking layout changes):
 ./build/MillSpinningGlobe --scene christmas --no_camera --snapshot_path /tmp/village.png
+# Use a photo of the marker in place of the webcam (handy for checking tracking):
+./build/MillSpinningGlobe --scene christmas --camera_image_path marker_photo.png
 ```
 
-Or set `scene: christmas` in `config/config.yaml`. The layout, lighting and track live in `config/christmas.yaml`; edit and rerun, no rebuild needed. Set `tilt_deg: 90` and `spin_deg_per_sec: 0` there for a top-down view while arranging things.
+Or set `scene: christmas` in `config/config.yaml`. The layout, lighting, track and marker settings live in `config/christmas.yaml`; edit and rerun, no rebuild needed. Set `tilt_deg: 90` and `spin_deg_per_sec: 0` there for a top-down view while arranging things (with `--no_camera`).
+
+While it is running, press `r` to start recording a video of the window and `r` again to stop. Videos are saved as `recordings/recording_<date>_<time>.mp4` (no sound); the window title shows when a recording is in progress. Press `x` or Escape to quit.
+
+### The marker
+
+Lay the printed ArUco marker flat on the table and point the webcam at it. The village appears centred on the marker with north (the chapel) towards the top of the marker, and disappears when the marker is covered or leaves the frame. The terminal prints a line each time the marker is found or lost.
+
+The `marker:` block in `config/christmas.yaml` holds:
+
+- `dictionary`, `id`, `side_mm`: which marker to follow and how big it was printed. A wrong `side_mm` makes the village the wrong size.
+- `camera_fov_deg`: the webcam's horizontal field of view. It is an estimate; if tall things like the tree lean or slide as the camera moves, adjust it.
+- `village_scale`, `rot_deg`, `centre`: how big the village is on the table, which way it faces, and which point of it sits on the marker.
+- `smoothing_seconds`, `hold_seconds`: how much to steady the pose and how long to keep drawing after the marker is lost.
+
+Set `anchor: hand` to go back to the village following your palm.
 
 ## The idea
 
@@ -37,6 +54,7 @@ A festive village that sits on a printed ArUco marker board on the table, seen t
 | Village pieces | Generated in Blender by `tools/blender/generate_village.py` | Not in the pack; simple shapes; one script keeps the style consistent and repeatable |
 | Look | Stylised, flat colours with gradients, smooth shading and bevels | Matches the pack; reads well at webcam resolution |
 | Reindeer and Santa motion | Rigid models with bobbing and banking, no leg animation | The engine has no skeletal animation |
+| Santa | In the sleigh, not on the plaza | There is one Santa |
 | Centrepiece | The pack's decorated tree in the middle of the plaza, scaled up to about 12 m | Wanted nice and big |
 | Train | Scaled up 8x and circling the whole village on a loop built from the modular track kit (a rounded octagon: 8 long straights and 8 wide 45-degree curves) | Looks better than stretching the pack's small ready-made oval |
 | Train smoke | Smoke from the engine's chimney, done with the other atmosphere effects | Needs the transparent pass |
@@ -92,10 +110,11 @@ To regenerate after editing the script (also re-renders the previews in `media/c
 |---|---|---|
 | 1 | Model loader fixes for the pack | Done |
 | 2 | Scene refactor, config switch, village layout, track loop | Done |
-| 3 | Glow and night tint | Next |
-| 4 | ArUco tracking: village on the marker | Not started |
-| 5 | Motion: train round the track, sleigh and reindeer overhead | Not started |
-| 6 | Atmosphere: snow, aurora, moon, train smoke | Not started |
+| 3 | Glow and night tint | Done |
+| 4 | ArUco tracking: village on the marker | Done, checked on a synthetic marker image; not yet tried on the live webcam |
+| 5 | Motion: train round the track, sleigh and reindeer overhead | Done |
+| 6 | Atmosphere: snow, aurora, moon, train smoke | Done |
+| 7 | Hand interaction | Not started |
 
 ### Done
 
@@ -104,22 +123,38 @@ To regenerate after editing the script (also re-renders the previews in `media/c
 - **Village layout** in `config/christmas.yaml`: about 90 placed objects, read at startup.
 - **Track loop** laid from the kit's own connection data (where each piece ends and how far it turns), so other loop shapes are just a different `sequence` in the config. The scene warns if a sequence doesn't close.
 - **Village shader** (`shaders/village_shader.fs`): one directional light plus sky/ground ambient, tuned so snow doesn't blow out to flat white.
-- **Development aids:** `--no_camera` and `--snapshot_path`.
+- **Marker tracking** (`include/my_marker.hpp`, `src/my_marker.cpp`). Finds the marker with OpenCV's ArUco detector, solves for the camera pose, smooths it, and builds the projection from the camera's field of view so the village lines up with the webcam feed. When the marker is seen nearly head-on, where two tilts fit equally well, it keeps the one nearer the previous pose so the village doesn't flip. The scene owns the tracker; `main.cpp` just passes it the webcam frame.
+- **Night look.** The village is lit by cool moonlight, and the webcam feed is darkened, cooled and partly desaturated (`background_tint`, `background_saturation`) so the room reads as night. Meshes named `<asset>_glow` ignore the lighting and are drawn bright (`glow_brightness`).
+- **Bloom** (`shaders/fullscreen.vs`, `shaders/bloom.fs`). The glowing parts are drawn alone into a quarter-resolution image, with solid objects drawn black so they still hide the glow behind them; that image is blurred and added over the frame, giving each light a soft halo (`bloom_strength`, `bloom_spread`).
+- **Train.** The loop is also kept as a path of straights and arcs, so a distance along it gives a position and heading. The engine, the two carts and the two couplers are separate objects in the model and each is held on the track by two points (its first and last axles), so the train bends round the curves. Wheels roll without slipping. Speed, start piece, direction and the object names are under `track: train:` in the config.
+- **Sleigh.** Santa rides in the sleigh behind three pairs of reindeer on a banked circle above the rooftops. The path rises and falls gently, and each reindeer bobs and nods out of step with the others. Everything is under `sleigh:` in the config. Santa moved from the plaza into the sleigh.
+- **Atmosphere** (`ChristmasScene::drawAtmosphere`). A see-through pass after the solid village: blending on, depth test on, depth writes off, so buildings hide what is behind them but see-through things never hide each other.
+  - **Snow:** 1,400 camera-facing dots, each falling down its own column with a little sway and wrapping back to the top. It is worked out from the clock alone, so a snapshot at a given time always looks the same.
+  - **Train smoke:** puffs left behind at the chimney's position at the moment each was puffed, rising, growing and fading.
+  - **Aurora** (`shaders/aurora.vs`, `shaders/aurora.fs`): three curtains, each a grid bent into a wavy arc in the northern sky by the vertex shader, green at the lower edge fading to violet, with shimmering rays, drawn with additive blending.
+  - **Moon:** the Earth scene's moon model, drawn unlit in the north-west sky; it picks up the bloom halo.
+- **Tree lights.** A string of coloured bulbs spirals round every pine (1,120 bulbs on 28 trees). The string is fitted to each tree model at startup by casting rays out from the trunk line to find the surface, so it follows the tiers of branches. Each string steps through six patterns (steady, alternate, chase, fade, twinkle, one colour at a time), six seconds each, and each tree starts at a different point in the cycle. The bulbs are camera-facing dots drawn in both the main and bloom passes, so they get a halo. Settings are under `tree_lights:` in the config.
+- **Big tree lights.** The pack's decorated tree has its star and its string of lights as separate parts. The star is drawn glowing, with a slow pulse. The string is split at startup into its 192 separate bulbs (triangles that share a corner belong to the same bulb; the one much larger piece is the wire), ordered from the bottom of the tree up, and each bulb is switched by the same patterns as the pines. A bulb that is on keeps its own warm white colour and gets a halo. Settings are under `big_tree:` in the config.
+- **Sleigh lights.** Four warm lamps down each side of the sleigh, each with a soft pool of light hanging beneath it, and extra warm light on the sleigh, Santa and the reindeer so they stand out against the night. A rope runs from each front corner of the sleigh along its line of reindeer, sagging between them and following each reindeer's gallop, strung with coloured bulbs that blink through the same patterns as the trees. Settings are under `sleigh: lights:` in the config.
+- **Sleigh trail.** About 260 golden sparkles shed from the back of the sleigh. Each one stays where the sleigh was when it was shed, sinks slowly, shrinks and fades over 2.8 seconds, and flickers at its own rate; a few are nearly white. Settings are under `sleigh: trail:`.
+- **Train lights.** Coloured bulbs along both sides of the engine and both carts (placed on the bodywork by ray casts, blinking with the tree patterns), a warm headlamp on the engine's front with a glow thrown ahead, and extra warm light on the train. Settings are under `track: train: lights:`.
+- **Lamp light.** Every lamp post in the layout is now a real light: the village shader takes up to 32 lamp positions and adds warm light that fades smoothly to nothing at a set reach, so the plaza and anything beside a lamp is lit, not just the lantern glowing. Reach, strength and colour are under `lamp_light:` in the config.
+- **Presents on the outskirts.** Five piles of gifts outside the track, in the gaps between the outer pines, each with a snowman and a lamp post beside it.
+- **Video recording** (`include/my_recorder.hpp`, `src/my_recorder.cpp`), for both scenes. The `r` key toggles it; frames are read back from the window and written as H.264 at the webcam's frame rate, repeating or skipping frames so the video plays at real speed.
+- **Development aids:** `--no_camera`, `--snapshot_path`, `--camera_image_path` and `--record_on_start`.
 
 ### Still to do
 
-3. **Glow and night tint.** Render `*_glow` meshes unlit and bright; darken and cool the webcam feed so they read as lit.
-4. **ArUco pose tracking.** Detect the marker, solve for the camera pose, smooth it, and build the projection matrix from the real camera's intrinsics (needs a one-off calibration or an estimate from the field of view). Replaces the tilt-and-spin view.
-5. **Motion.**
-   - Train: follow the loop, with the engine and each cart steering separately round the curves (they are separate objects in the model) and the wheels turning.
-   - Sleigh: Santa in the sleigh behind a team of reindeer on a banked loop with some bobbing, reusing the Spitfire orbit maths. They are parked by the chapel for now.
-6. **Atmosphere.** Transparent pass (blending on, depth writes off, drawn last), then falling snow, the aurora (swaying curtain ribbons with scrolling noise and additive blending), the moon, and smoke from the train's chimney.
+4. **Marker tracking follow-ups.** Try it on the live webcam and tune `camera_fov_deg`; calibrate the camera properly if the estimate isn't good enough; consider a multi-marker board.
 7. **Hand interaction.** Decide what the hand does once the village sits on the marker.
 
 ## Ideas not yet decided
 
 - Sleigh follows the palm instead of flying a fixed loop, or switches between the two.
+- The train slows for a station stop, or whistles as it passes the chapel.
 - A faint green tint on snow and rooftops that pulses with the aurora.
+- Stars in the sky, and snow that settles or swirls when the sleigh passes.
+- Warm light spilling from the windows onto the snow outside them (lamp posts do this now; windows only glow).
 - Soft blob shadows under objects (cheap) instead of real shadow rendering.
 - Chimney smoke puffs, a skater on the rink, carol singers by the tree.
 - Gifts dropping from the sleigh as it passes over houses.
@@ -127,9 +162,12 @@ To regenerate after editing the script (also re-renders the previews in `media/c
 
 ## Open questions
 
-- The marker is a single one on A4: an 8x8 grid of squares, labelled ID 30 (being reprinted, the first print is scratched). That is most likely a 6x6-bit ArUco marker plus its one-square border, so `DICT_6X6_*`; confirm by detection in step 4. Still needed: the printed side length of the black square, measured in mm.
-- How big should the village be relative to the marker? The ground disc is 60 m across, so a village 60 cm wide on the table is 1:100.
+- The marker is a single one on A4: an 8x8 grid of squares, labelled ID 30, 201.5 mm across the black square (being reprinted, the first print is scratched). The config assumes it is from `DICT_6X6_250`; this still needs confirming on the live webcam. If the terminal never prints "found marker 30", the dictionary is the first thing to check.
+- Is the night tint on the webcam feed the right strength for the room it will be shown in? It is tuned on a flat grey test image, not a real room.
+- The webcam's field of view is an estimate (55 degrees across the 640 x 480 frame). Is it close enough, or is a proper calibration needed?
+- How big should the village be relative to the marker? It is 1:100 for now: the 60 m ground disc is 60 cm wide on the table, three times the width of the marker.
 - A single marker is lost as soon as a hand or the edge of the frame covers part of it. Worth printing a small board of several markers later?
+- The aurora hangs on the north side, so it is behind the village only when the camera looks from the south (the bottom edge of the marker). Should it ring the whole village instead?
 - Is the skate park staying, or should the rink be the only activity area?
 
 ## Changelog
@@ -138,4 +176,12 @@ To regenerate after editing the script (also re-renders the previews in `media/c
   - macOS port: Apple Vision hand tracking, AVFoundation webcam, Retina fix (branch `macos-port`).
   - Chose the WillowBoxArt pack for characters, sleigh and train; added it locally and credited it.
   - Wrote `tools/blender/generate_village.py` and generated the first set of 16 village assets with preview renders.
+  - Lamp posts cast real light; five piles of presents with snowmen and lamp posts outside the track.
+  - Lit the sleigh: lamps down its sides and ropes of Christmas lights to the reindeer. Then turned those down a little, gave the sleigh a golden glitter trail, and lit the train (side bulbs, headlamp).
+  - Blinking Christmas lights on all the pines, and on the big tree, whose star now glows.
+  - Video recording with the `r` key.
+  - Step 6: atmosphere. Falling snow, aurora curtains, the moon, and smoke from the train's chimney.
+  - Step 5: motion. The train runs round the loop with its carts steering separately and its wheels turning; the sleigh, Santa and six reindeer circle overhead.
+  - Step 3: night look. Moonlit village, darkened and cooled webcam feed, glowing windows, lanterns and fairy lights with a bloom halo.
+  - Step 4: ArUco marker tracking. The village sits on the printed marker (`anchor: marker` in `config/christmas.yaml`); `anchor: hand` keeps the old view. Added `--camera_image_path`.
   - Steps 1 and 2: loader fixes, `Scene` classes, `scene` setting, `config/christmas.yaml` with the village layout and the train loop, village shader. Ground disc enlarged to 60 m with a level ring for the track.

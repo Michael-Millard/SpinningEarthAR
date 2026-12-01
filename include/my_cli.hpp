@@ -12,8 +12,13 @@ struct CLIOptions {
 
     // Development aids
     bool noCamera{false};               // Run without a webcam (plain background, no hand tracking)
+    std::string cameraImagePath{};      // If set, use this still image in place of the webcam (no hand tracking)
     std::string snapshotPath{};         // If set, save one frame to this image file and exit
     float snapshotAfter{1.0f};          // Seconds to wait before taking the snapshot
+
+    // Video recording (press 'r' to start and stop)
+    std::string recordDir{"recordings"};    // Folder the videos are saved in
+    bool recordOnStart{false};              // Start recording straight away, as if 'r' had been pressed
 
     // Screen params
     unsigned int screenWidth{640};
@@ -70,6 +75,9 @@ struct CLIOptions {
         // Scene selection
         if (config["scene"]) scene = config["scene"].as<std::string>();
         if (config["christmas_config_path"]) christmasConfigPath = config["christmas_config_path"].as<std::string>();
+
+        // Video recording
+        if (config["record_dir"]) recordDir = config["record_dir"].as<std::string>();
 
         // Screen params
         if (config["screen_width"]) screenWidth = config["screen_width"].as<unsigned int>();
@@ -131,8 +139,11 @@ struct CLIOptions {
 //   --scene <earth|christmas>
 //   --christmas_config_path <string>
 //   --no_camera
+//   --camera_image_path <string>
 //   --snapshot_path <string>
 //   --snapshot_after <float>
+//   --record_dir <string>
+//   --record_on_start
 //   --screen_width <int>
 //   --screen_height <int>
 //   --webcam_name <string>
