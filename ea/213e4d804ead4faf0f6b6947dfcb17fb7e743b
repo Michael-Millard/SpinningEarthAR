@@ -1,0 +1,44 @@
+src/my_christmas_scene.cpp
+  s_6900d6b425d383::t_7cbdde7ea6ba9f 43-48,67-79,304-323,326-331,334-428
+main.cpp
+  s_6900d6b425d383::t_7cbdde7ea6ba9f 237
+include/my_christmas_scene.hpp
+  s_6900d6b425d383::t_7cbdde7ea6ba9f 33-34,41,64-81,89-93
+src/my_bg_quad.cpp
+  s_6900d6b425d383::t_7cbdde7ea6ba9f 78,83-84
+shaders/bg_quad.fs
+  s_6900d6b425d383::t_7cbdde7ea6ba9f 7-9,12-13
+include/my_bg_quad.hpp
+  s_6900d6b425d383::t_7cbdde7ea6ba9f 16-17
+shaders/fullscreen.vs
+  s_6900d6b425d383::t_7cbdde7ea6ba9f 1-11
+config/christmas.yaml
+  s_6900d6b425d383::t_7cbdde7ea6ba9f 37-38,40-50
+  s_6900d6b425d383::t_f0274517b2e612 51-52
+shaders/bloom.fs
+  s_6900d6b425d383::t_7cbdde7ea6ba9f 1-20
+shaders/village_shader.fs
+  s_6900d6b425d383::t_7cbdde7ea6ba9f 19-20,30-32
+include/my_scene.hpp
+  s_6900d6b425d383::t_7cbdde7ea6ba9f 25-29
+include/my_model.hpp
+  s_6900d6b425d383::t_7cbdde7ea6ba9f 41
+CHRISTMAS.md
+  s_6900d6b425d383::t_f0274517b2e612 110,123-124,140-141,150,162
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "ea213e4d804ead4faf0f6b6947dfcb17fb7e743b",
+  "prompts": {},
+  "sessions": {
+    "s_6900d6b425d383": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "df7af26d-6c83-408d-8645-ba2ea0dfa85f",
+        "model": "unknown"
+      },
+      "human_author": "Michael Millard <michaelmillard14@gmail.com>"
+    }
+  }
+}
