@@ -1,0 +1,21 @@
+CHRISTMAS.md
+  s_6900d6b425d383::t_4a909a74c9f376 139,149,187
+config/christmas.yaml
+  s_6900d6b425d383::t_fcd9fabcb096e7 252-253,255-257,273,280-283
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "1266c08ec939a58f831e976ba756b1060745d56f",
+  "prompts": {},
+  "sessions": {
+    "s_6900d6b425d383": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "df7af26d-6c83-408d-8645-ba2ea0dfa85f",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Michael Millard <michaelmillard14@gmail.com>"
+    }
+  }
+}
