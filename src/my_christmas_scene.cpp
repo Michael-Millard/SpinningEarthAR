@@ -40,6 +40,37 @@ glm::vec2 vec2Or(const YAML::Node& node, const char* key, glm::vec2 fallback) {
     return values.size() == 2 ? glm::vec2(values[0], values[1]) : fallback;
 }
 
+// The furthest point at which a ray hits a mesh, as a distance along the ray (-1 if it misses)
+float furthestHit(const Mesh& mesh, const glm::vec3& origin, const glm::vec3& dir) {
+    float furthest = -1.0f;
+    for (size_t i = 0; i + 2 < mesh.indices_.size(); i += 3) {
+        const glm::vec3& a = mesh.vertices_[mesh.indices_[i]].position;
+        const glm::vec3 edge1 = mesh.vertices_[mesh.indices_[i + 1]].position - a;
+        const glm::vec3 edge2 = mesh.vertices_[mesh.indices_[i + 2]].position - a;
+        // Moller-Trumbore ray/triangle intersection
+        const glm::vec3 p = glm::cross(dir, edge2);
+        const float det = glm::dot(edge1, p);
+        if (std::fabs(det) < 1e-8f) continue;
+        const glm::vec3 s = origin - a;
+        const float u = glm::dot(s, p) / det;
+        if (u < 0.0f || u > 1.0f) continue;
+        const glm::vec3 q = glm::cross(s, edge1);
+        const float v = glm::dot(dir, q) / det;
+        if (v < 0.0f || u + v > 1.0f) continue;
+        const float t = glm::dot(edge2, q) / det;
+        if (t > furthest) furthest = t;
+    }
+    return furthest;
+}
+
+// A repeatable random number from 0 to 1 for a pair of whole numbers
+float hash01(unsigned int a, unsigned int b) {
+    unsigned int n = a * 374761393u + b * 668265263u + 0x9e3779b9u;
+    n = (n ^ (n >> 13)) * 1274126177u;
+    n ^= n >> 16;
+    return static_cast<float>(n & 0xffffffu) / 16777216.0f;
+}
+
 } // namespace
 
 ChristmasScene::~ChristmasScene() {
@@ -101,6 +132,9 @@ ChristmasScene::ChristmasScene(const CLIOptions& options) {
     if (config["sleigh"]) setupSleigh(config["sleigh"]);
     if (config["tree_lights"]) setupTreeLights(config["tree_lights"]);
     if (config["big_tree"]) setupBigTree(config["big_tree"]);
+    if (lightColors_.empty()) {
+        lightColors_ = {{1.0f, 0.20f, 0.15f}, {1.0f, 0.75f, 0.20f}, {0.20f, 0.90f, 0.35f}, {0.25f, 0.55f, 1.0f}};
+    }
     setupAtmosphere(config);
 
     if (!missingFiles_.empty()) {
@@ -351,6 +385,8 @@ void ChristmasScene::setupTrain(const YAML::Node& train) {
         // (a coupler) by its two ends
         car.frontX = carBounds[i].min.x;
         car.rearX = carBounds[i].max.x;
+        car.boundsMin = carBounds[i].min;
+        car.boundsMax = carBounds[i].max;
         if (!car.wheels.empty()) {
             car.frontX = 1e30f;
             car.rearX = -1e30f;
@@ -371,6 +407,8 @@ void ChristmasScene::setupTrain(const YAML::Node& train) {
     const size_t startPiece = std::min(trackPath_.size() - 1, static_cast<size_t>(valueOr(train, "on_piece", 0)));
     trainStart_ = trackPath_[startPiece].startDistance + trackPath_[startPiece].length * 0.5f;
 
+    if (train["lights"]) setupTrainLights(train["lights"]);
+
     // Smoke comes out of a point on the first car (the engine, if `cars` lists it first)
     if (train["smoke"] && !trainCars_.empty()) {
         const YAML::Node& smoke = train["smoke"];
@@ -383,6 +421,94 @@ void ChristmasScene::setupTrain(const YAML::Node& train) {
         smokeSize_ = vec2Or(smoke, "size", smokeSize_);
         smokeOpacity_ = valueOr(smoke, "opacity", smokeOpacity_);
         smokeColor_ = vec3Or(smoke, "color", smokeColor_);
+    }
+}
+
+// Strings bulbs along both sides of every car that has wheels, and finds the front of
+// the engine for its headlamp
+void ChristmasScene::setupTrainLights(const YAML::Node& lights) {
+    trainLights_ = valueOr(lights, "enabled", true);
+    if (!trainLights_ || trainCars_.empty()) return;
+
+    const float trackScale = glm::length(glm::vec3(trackToVillage_[0]));
+    const float metre = kCmPerMetre / trackScale;       // one village metre in the model's cm
+    trainSelfLight_ = vec3Or(lights, "self_light_color", glm::vec3(1.0f, 0.85f, 0.6f)) * valueOr(lights, "self_light", 0.4f);
+    trainBulbSize_ = valueOr(lights, "bulb_size", trainBulbSize_);
+    const float spacing = std::max(0.05f, valueOr(lights, "bulb_spacing", 0.5f)) * metre;
+    const float heightFraction = valueOr(lights, "bulb_height", 0.62f);
+    const float standOff = 0.03f * metre;
+
+    for (TrainCar& car : trainCars_) {
+        if (car.wheels.empty()) continue;   // couplers
+        const float y = glm::mix(car.boundsMin.y, car.boundsMax.y, heightFraction);
+        const float length = car.boundsMax.x - car.boundsMin.x;
+        const int count = std::max(1, static_cast<int>(length / spacing));
+        for (int i = 0; i < count; ++i) {
+            const float x = car.boundsMin.x + length * (static_cast<float>(i) + 0.5f) / count;
+            for (float side : {-1.0f, 1.0f}) {
+                // Out sideways from the car's centre line to its skin at this point
+                float skin = -1.0f;
+                for (const Mesh* mesh : car.body) {
+                    skin = std::max(skin, furthestHit(*mesh, glm::vec3(x, y, 0.0f), glm::vec3(0.0f, 0.0f, side)));
+                }
+                if (skin > 0.0f) car.bulbs.push_back(glm::vec3(x, y, side * (skin + standOff)));
+            }
+        }
+    }
+
+    // Headlamp: on the front face of the first car (the engine), found by looking forward
+    // (-X) along its centre line at the given height
+    const TrainCar& engine = trainCars_.front();
+    const float lampHeight = valueOr(lights, "headlamp_height_cm", 19.0f);
+    float front = -1.0f;
+    const glm::vec3 from((engine.boundsMin.x + engine.boundsMax.x) * 0.5f, lampHeight, 0.0f);
+    for (const Mesh* mesh : engine.body) {
+        front = std::max(front, furthestHit(*mesh, from, glm::vec3(-1.0f, 0.0f, 0.0f)));
+    }
+    if (front > 0.0f) {
+        haveHeadlamp_ = true;
+        headlamp_ = from + glm::vec3(-(front + standOff), 0.0f, 0.0f);
+    }
+    headlampColor_ = vec3Or(lights, "headlamp_color", headlampColor_);
+    headlampBrightness_ = valueOr(lights, "headlamp_brightness", headlampBrightness_);
+    headlampSize_ = valueOr(lights, "headlamp_size", headlampSize_);
+    headlampBeam_ = valueOr(lights, "headlamp_beam", headlampBeam_);
+}
+
+// Adds this frame's train bulbs and headlamp to lightVertices_
+void ChristmasScene::buildTrainLights(const glm::mat4& villageToWorld, const glm::vec3& right,
+                                      const glm::vec3& up, float time) {
+    if (!trainLights_) return;
+    const float worldPerMetre = glm::length(glm::vec3(villageToWorld[0])) * kCmPerMetre;
+    const int colorCount = std::max(1, static_cast<int>(lightColors_.size()));
+    const float lightTime = time + 2.0f;
+    const LightPattern pattern = lightPatterns_.empty() ? LightPattern::Steady
+        : lightPatterns_[static_cast<size_t>(lightTime / lightPatternSeconds_) % lightPatterns_.size()];
+
+    int bulb = 0;
+    for (size_t i = 0; i < trainCars_.size(); ++i) {
+        const TrainCar& car = trainCars_[i];
+        const glm::mat4 carToWorld = villageToWorld * carToVillage(car, time);
+        for (const glm::vec3& point : car.bulbs) {
+            // The two sides of a car share a number, so they blink together
+            const int number = bulb++ / 2;
+            const float level = bulbLevel(pattern, number, colorCount, lightTime);
+            if (level < 0.02f) continue;
+            addParticleTo(lightVertices_, glm::vec3(carToWorld * glm::vec4(point, 1.0f)), trainBulbSize_ * worldPerMetre,
+                glm::vec4(lightColors_[number % colorCount] * lightBrightness_, level), right, up);
+        }
+        if (i == 0 && haveHeadlamp_) {
+            const glm::vec3 lamp = glm::vec3(carToWorld * glm::vec4(headlamp_, 1.0f));
+            const glm::vec3 ahead = glm::normalize(glm::vec3(carToWorld * glm::vec4(-1.0f, 0.0f, 0.0f, 0.0f)));
+            // The beam: wider, fainter glows stepping out in front of the lamp
+            for (int step = 1; step <= 4 && headlampBeam_ > 0.0f; ++step) {
+                addParticleTo(lightVertices_, lamp + ahead * (0.7f * static_cast<float>(step) * worldPerMetre),
+                    (0.6f + 0.55f * static_cast<float>(step)) * worldPerMetre,
+                    glm::vec4(headlampColor_, headlampBeam_ / static_cast<float>(step)), right, up);
+            }
+            addParticleTo(lightVertices_, lamp, headlampSize_ * worldPerMetre,
+                glm::vec4(headlampColor_ * headlampBrightness_, 1.0f), right, up);
+        }
     }
 }
 
@@ -423,6 +549,7 @@ void ChristmasScene::setupSleigh(const YAML::Node& sleigh) {
 
     const float scale = valueOr(sleigh, "scale", 1.0f);
     if (Model* model = getModel(valueOr(sleigh, "model", std::string("sleigh")))) {
+        sleighFlyer_ = static_cast<int>(flyers_.size());
         flyers_.push_back({model, 0.0f, glm::vec3(0.0f), scale, 0.0f, 0.0f});
     }
     if (Model* model = getModel(valueOr(sleigh, "rider", std::string("santa")))) {
@@ -438,10 +565,212 @@ void ChristmasScene::setupSleigh(const YAML::Node& sleigh) {
             for (int side = -1; side <= 1; side += 2) {
                 // Stagger the gallop along the team and between left and right
                 const float phase = 0.37f * static_cast<float>(pair) + (side > 0 ? 0.5f : 0.0f);
+                teamFlyers_[side > 0 ? 1 : 0].push_back(static_cast<int>(flyers_.size()));
                 flyers_.push_back({model, lead + spacing * static_cast<float>(pair),
                     glm::vec3(0.5f * gap * static_cast<float>(side), 0.0f, 0.0f), scale, phase, 1.0f});
             }
         }
+    }
+
+    if (sleigh["trail"] && sleighFlyer_ >= 0) {
+        const YAML::Node& trail = sleigh["trail"];
+        trailCount_ = std::max(0, valueOr(trail, "count", 260));
+        trailLife_ = std::max(0.1f, valueOr(trail, "life", trailLife_));
+        trailFrom_ = vec3Or(trail, "from", trailFrom_ / kCmPerMetre) * kCmPerMetre;
+        trailSpread_ = valueOr(trail, "spread", trailSpread_);
+        trailFall_ = valueOr(trail, "fall", trailFall_);
+        trailSize_ = vec2Or(trail, "size", trailSize_);
+        trailColor_ = vec3Or(trail, "color", trailColor_);
+        trailBrightness_ = valueOr(trail, "brightness", trailBrightness_);
+    }
+
+    if (sleigh["lights"] && sleighFlyer_ >= 0) {
+        const YAML::Node& lights = sleigh["lights"];
+        sleighLights_ = valueOr(lights, "enabled", true);
+        const glm::vec3 warm = vec3Or(lights, "lamp_color", lampColor_);
+        lampColor_ = warm;
+        sleighSelfLight_ = warm * valueOr(lights, "self_light", 0.45f);
+        lampBrightness_ = valueOr(lights, "lamp_brightness", lampBrightness_);
+        lampSize_ = valueOr(lights, "lamp_size", lampSize_);
+        lampBeam_ = valueOr(lights, "lamp_beam", lampBeam_);
+        ropeFrom_ = vec3Or(lights, "rope_from", ropeFrom_ / kCmPerMetre) * kCmPerMetre;
+        ropeOnReindeer_ = vec3Or(lights, "rope_on_reindeer", ropeOnReindeer_ / kCmPerMetre) * kCmPerMetre;
+        ropeWidth_ = valueOr(lights, "rope_width", ropeWidth_);
+        ropeSag_ = valueOr(lights, "rope_sag", ropeSag_);
+        ropeBulbSpacing_ = std::max(0.05f, valueOr(lights, "rope_bulb_spacing", ropeBulbSpacing_));
+        ropeBulbSize_ = valueOr(lights, "rope_bulb_size", ropeBulbSize_);
+        ropeColor_ = vec3Or(lights, "rope_color", ropeColor_);
+
+        // Lamps in a row down each side of the sleigh, between two points given for one
+        // side and mirrored for the other
+        const int perSide = std::max(0, valueOr(lights, "lamps_per_side", 4));
+        const glm::vec3 back = vec3Or(lights, "lamp_back", glm::vec3(1.0f, 0.35f, -1.15f)) * kCmPerMetre;
+        const glm::vec3 front = vec3Or(lights, "lamp_front", glm::vec3(1.0f, 0.35f, 1.0f)) * kCmPerMetre;
+        for (int i = 0; i < perSide; ++i) {
+            const float along = perSide > 1 ? static_cast<float>(i) / (perSide - 1) : 0.5f;
+            const glm::vec3 point = glm::mix(back, front, along);
+            lampPoints_.push_back(point);
+            lampPoints_.push_back(glm::vec3(-point.x, point.y, point.z));
+        }
+        if (!sleighLights_) sleighSelfLight_ = glm::vec3(0.0f);
+    }
+}
+
+// This frame's sleigh lamps and rope lights go into lightVertices_ (so they get a halo);
+// the ropes themselves go into particleVertices_ as thin camera-facing strips.
+void ChristmasScene::buildSleighLights(const glm::mat4& villageToWorld, const glm::vec3& right,
+                                       const glm::vec3& up, const glm::vec3& cameraPos, float time) {
+    if (!sleighLights_ || sleighFlyer_ < 0 || flyerTransforms_.size() != flyers_.size()) return;
+    const float worldPerMetre = glm::length(glm::vec3(villageToWorld[0])) * kCmPerMetre;
+    const glm::mat4& sleighToVillage = flyerTransforms_[sleighFlyer_];
+    auto toWorld = [&villageToWorld](const glm::vec3& village) {
+        return glm::vec3(villageToWorld * glm::vec4(village, 1.0f));
+    };
+    const glm::vec3 villageUp = glm::normalize(glm::vec3(villageToWorld * glm::vec4(0.0f, 1.0f, 0.0f, 0.0f)));
+
+    // --- Lamps: a bright dot each, with a wide faint pool of light hanging beneath ---
+    for (const glm::vec3& point : lampPoints_) {
+        const glm::vec3 world = toWorld(glm::vec3(sleighToVillage * glm::vec4(point, 1.0f)));
+        if (lampBeam_ > 0.0f) {
+            for (int step = 1; step <= 3; ++step) {
+                const float drop = 0.45f * static_cast<float>(step);
+                addParticleTo(lightVertices_, world - villageUp * (drop * worldPerMetre),
+                    (0.7f + 0.5f * static_cast<float>(step)) * worldPerMetre,
+                    glm::vec4(lampColor_, lampBeam_ / static_cast<float>(step)), right, up);
+            }
+        }
+        addParticleTo(lightVertices_, world, lampSize_ * worldPerMetre,
+            glm::vec4(lampColor_ * lampBrightness_, 1.0f), right, up);
+    }
+
+    // --- Ropes: sleigh -> first reindeer -> next reindeer..., one line down each side ---
+    const int colorCount = std::max(1, static_cast<int>(lightColors_.size()));
+    const float ropeTime = time + 4.0f;
+    const LightPattern pattern = lightPatterns_.empty() ? LightPattern::Steady
+        : lightPatterns_[static_cast<size_t>(ropeTime / lightPatternSeconds_) % lightPatterns_.size()];
+    for (int side = 0; side < 2; ++side) {
+        // Flyers have +X on their left; side 0 is the line built with a negative offset
+        const float mirror = side == 0 ? 1.0f : -1.0f;
+        std::vector<glm::vec3> anchors;     // village space
+        anchors.push_back(glm::vec3(sleighToVillage * glm::vec4(ropeFrom_.x * mirror, ropeFrom_.y, ropeFrom_.z, 1.0f)));
+        for (int index : teamFlyers_[side]) {
+            anchors.push_back(glm::vec3(flyerTransforms_[index] * glm::vec4(ropeOnReindeer_, 1.0f)));
+        }
+
+        int bulb = 0;
+        float sinceBulb = ropeBulbSpacing_ * 0.5f;
+        for (size_t span = 0; span + 1 < anchors.size(); ++span) {
+            // Each span hangs in a shallow curve between its two ends
+            const int kPieces = 8;
+            glm::vec3 previous = toWorld(anchors[span]);
+            for (int piece = 1; piece <= kPieces; ++piece) {
+                const float along = static_cast<float>(piece) / kPieces;
+                const float dip = ropeSag_ * kCmPerMetre * 4.0f * along * (1.0f - along);
+                const glm::vec3 point = toWorld(glm::mix(anchors[span], anchors[span + 1], along) - glm::vec3(0.0f, dip, 0.0f));
+
+                // A thin strip turned to face the camera
+                const glm::vec3 direction = point - previous;
+                const float length = glm::length(direction);
+                if (length > 1e-6f) {
+                    glm::vec3 across = glm::cross(direction, cameraPos - previous);
+                    const float acrossLength = glm::length(across);
+                    if (acrossLength > 1e-9f) {
+                        across *= 0.5f * ropeWidth_ * worldPerMetre / acrossLength;
+                        const glm::vec4 color(ropeColor_, 1.0f);
+                        const ParticleVertex corners[4] = {
+                            {previous - across, {0.0f, 0.0f}, color}, {point - across, {0.0f, 0.0f}, color},
+                            {point + across, {0.0f, 0.0f}, color}, {previous + across, {0.0f, 0.0f}, color},
+                        };
+                        for (int index : {0, 1, 2, 0, 2, 3}) particleVertices_.push_back(corners[index]);
+                    }
+
+                    // Bulbs at even distances along the rope
+                    float walked = 0.0f;
+                    const float lengthMetres = length / worldPerMetre;
+                    while (sinceBulb + (lengthMetres - walked) >= ropeBulbSpacing_) {
+                        walked += ropeBulbSpacing_ - sinceBulb;
+                        sinceBulb = 0.0f;
+                        const float level = bulbLevel(pattern, bulb, colorCount, ropeTime);
+                        if (level >= 0.02f) {
+                            addParticleTo(lightVertices_, previous + direction * (walked / lengthMetres),
+                                ropeBulbSize_ * worldPerMetre,
+                                glm::vec4(lightColors_[bulb % colorCount] * lightBrightness_, level), right, up);
+                        }
+                        ++bulb;
+                    }
+                    sinceBulb += lengthMetres - walked;
+                }
+                previous = point;
+            }
+        }
+    }
+}
+
+// Where a flyer (the sleigh, Santa or a reindeer) is at a given time
+glm::mat4 ChristmasScene::flyerToVillage(const Flyer& flyer, float time) const {
+    const float kTwoPi = 6.28318530718f;
+
+    // Anticlockwise seen from above; flyers further ahead are further round the circle
+    const float angle = glm::radians(flightStartDeg_ + flightDegPerSec_ * time)
+        + flyer.ahead / flightRadius_;
+    const glm::vec3 outward(std::cos(angle), 0.0f, -std::sin(angle));
+    const glm::vec3 forward(-std::sin(angle), 0.0f, -std::cos(angle));
+
+    const float bob = std::sin(kTwoPi * (time / bobPeriod_ + flyer.phase));
+    const float height = flightHeight_
+        + flightWave_ * std::sin(2.0f * angle)
+        + flyer.gallop * bobHeight_ * bob;
+    const glm::vec3 position = mapToVillage(flightCentre_.x, flightCentre_.y)
+        + (outward * flightRadius_ + glm::vec3(0.0f, height, 0.0f)) * kCmPerMetre;
+
+    // Models face +Z with +X on their left. Yaw to face along the path, roll into the
+    // turn, then nod with the gallop; the offset rides along in that tilted frame.
+    const float yaw = glm::degrees(std::atan2(forward.x, forward.z));
+    const float pitch = flyer.gallop * bobPitchDeg_ * std::cos(kTwoPi * (time / bobPeriod_ + flyer.phase));
+    return glm::translate(glm::mat4(1.0f), position)
+        * rotateY(yaw)
+        * glm::rotate(glm::mat4(1.0f), glm::radians(-flightBankDeg_), glm::vec3(0.0f, 0.0f, 1.0f))
+        * glm::translate(glm::mat4(1.0f), glm::vec3(-flyer.offset.x, flyer.offset.y, flyer.offset.z) * kCmPerMetre)
+        * glm::rotate(glm::mat4(1.0f), glm::radians(pitch), glm::vec3(1.0f, 0.0f, 0.0f))
+        * glm::scale(glm::mat4(1.0f), glm::vec3(flyer.scale));
+}
+
+// Golden sparkles left behind the sleigh. Sparkle k was shed `age` seconds ago from
+// wherever the back of the sleigh was then; since then it has drifted down, shrunk and
+// faded, flickering as it goes.
+void ChristmasScene::buildSleighTrail(const glm::mat4& villageToWorld, const glm::vec3& right,
+                                      const glm::vec3& up, float time) {
+    if (trailCount_ <= 0 || sleighFlyer_ < 0) return;
+    const float worldPerMetre = glm::length(glm::vec3(villageToWorld[0])) * kCmPerMetre;
+    const Flyer& sleigh = flyers_[sleighFlyer_];
+    for (int k = 0; k < trailCount_; ++k) {
+        const float shifted = time + trailLife_ * static_cast<float>(k) / static_cast<float>(trailCount_);
+        const float age = std::fmod(shifted, trailLife_);
+        const float born = time - age;
+        if (born < 0.0f) continue;
+        const float life = age / trailLife_;
+
+        // Each sparkle gets its own repeatable scatter, different every time round
+        const unsigned int round = static_cast<unsigned int>(shifted / trailLife_);
+        const unsigned int id = static_cast<unsigned int>(k);
+        const glm::vec3 scatter(hash01(id, round * 3u) - 0.5f, hash01(id, round * 3u + 1u) - 0.5f,
+                                hash01(id, round * 3u + 2u) - 0.5f);
+        const float sparkle = hash01(id, round + 977u);
+
+        const glm::vec3 shed = glm::vec3(flyerToVillage(sleigh, born) * glm::vec4(trailFrom_, 1.0f));
+        const glm::vec3 village = shed
+            + (scatter * (trailSpread_ * (0.4f + 1.2f * life))
+               - glm::vec3(0.0f, trailFall_ * age, 0.0f)) * kCmPerMetre;
+
+        // Glitter: quick flickers at a rate of its own, on top of a steady fade
+        const float flicker = 0.35f + 0.65f * std::pow(0.5f + 0.5f * std::sin(time * (14.0f + 18.0f * sparkle) + 40.0f * sparkle), 3.0f);
+        const float alpha = (1.0f - life) * (1.0f - life) * flicker;
+        if (alpha < 0.02f) continue;
+        // Mostly gold, some nearly white
+        const glm::vec3 color = glm::mix(trailColor_, glm::vec3(1.0f, 0.97f, 0.85f), sparkle * sparkle) * trailBrightness_;
+        const float size = glm::mix(trailSize_.x, trailSize_.y, life) * (0.6f + 0.8f * sparkle) * worldPerMetre;
+        addParticleTo(lightVertices_, glm::vec3(villageToWorld * glm::vec4(village, 1.0f)), size,
+            glm::vec4(color, alpha), right, up);
     }
 }
 
@@ -456,7 +785,7 @@ void ChristmasScene::updateMotion(float time) {
         const glm::mat4 carToVillage = this->carToVillage(car, time);
 
         for (Mesh* mesh : car.body) {
-            moving_.push_back({mesh, carToVillage, glm::mat4(1.0f)});
+            moving_.push_back({mesh, carToVillage, glm::mat4(1.0f), 0.0f, false, trainSelfLight_});
         }
         for (const TrainWheel& wheel : car.wheels) {
             // Rolling without slipping: the wheel turns through distance / radius
@@ -464,37 +793,17 @@ void ChristmasScene::updateMotion(float time) {
             const glm::mat4 spin = glm::translate(glm::mat4(1.0f), wheel.centre)
                 * glm::rotate(glm::mat4(1.0f), angle, glm::vec3(0.0f, 0.0f, 1.0f))
                 * glm::translate(glm::mat4(1.0f), -wheel.centre);
-            moving_.push_back({wheel.mesh, carToVillage, spin});
+            moving_.push_back({wheel.mesh, carToVillage, spin, 0.0f, false, trainSelfLight_});
         }
     }
 
     // --- Sleigh ---
+    flyerTransforms_.clear();
     for (const Flyer& flyer : flyers_) {
-        // Anticlockwise seen from above; flyers further ahead are further round the circle
-        const float angle = glm::radians(flightStartDeg_ + flightDegPerSec_ * time)
-            + flyer.ahead / flightRadius_;
-        const glm::vec3 outward(std::cos(angle), 0.0f, -std::sin(angle));
-        const glm::vec3 forward(-std::sin(angle), 0.0f, -std::cos(angle));
-
-        const float bob = std::sin(kTwoPi * (time / bobPeriod_ + flyer.phase));
-        const float height = flightHeight_
-            + flightWave_ * std::sin(2.0f * angle)
-            + flyer.gallop * bobHeight_ * bob;
-        const glm::vec3 position = mapToVillage(flightCentre_.x, flightCentre_.y)
-            + (outward * flightRadius_ + glm::vec3(0.0f, height, 0.0f)) * kCmPerMetre;
-
-        // Models face +Z with +X on their left. Yaw to face along the path, roll into the
-        // turn, then nod with the gallop; the offset rides along in that tilted frame.
-        const float yaw = glm::degrees(std::atan2(forward.x, forward.z));
-        const float pitch = flyer.gallop * bobPitchDeg_ * std::cos(kTwoPi * (time / bobPeriod_ + flyer.phase));
-        const glm::mat4 flyerToVillage = glm::translate(glm::mat4(1.0f), position)
-            * rotateY(yaw)
-            * glm::rotate(glm::mat4(1.0f), glm::radians(-flightBankDeg_), glm::vec3(0.0f, 0.0f, 1.0f))
-            * glm::translate(glm::mat4(1.0f), glm::vec3(-flyer.offset.x, flyer.offset.y, flyer.offset.z) * kCmPerMetre)
-            * glm::rotate(glm::mat4(1.0f), glm::radians(pitch), glm::vec3(1.0f, 0.0f, 0.0f))
-            * glm::scale(glm::mat4(1.0f), glm::vec3(flyer.scale));
+        const glm::mat4 flyerToVillage = this->flyerToVillage(flyer, time);
+        flyerTransforms_.push_back(flyerToVillage);
         for (Mesh& mesh : flyer.model->meshes()) {
-            moving_.push_back({&mesh, flyerToVillage, glm::mat4(1.0f)});
+            moving_.push_back({&mesh, flyerToVillage, glm::mat4(1.0f), 0.0f, false, sleighSelfLight_});
         }
     }
 
@@ -580,7 +889,7 @@ void ChristmasScene::setupAtmosphere(const YAML::Node& config) {
             snowflakes_.push_back(flake);
         }
     }
-    if (!snowflakes_.empty() || smokeEnabled_ || !litTrees_.empty()) {
+    if (!snowflakes_.empty() || smokeEnabled_ || !litTrees_.empty() || sleighLights_ || trailCount_ > 0 || trainLights_) {
         particleShader_ = std::make_unique<Shader>("shaders/particle.vs", "shaders/particle.fs");
         glGenVertexArrays(1, &particleVao_);
         glGenBuffers(1, &particleVbo_);
@@ -638,6 +947,11 @@ void ChristmasScene::setupAtmosphere(const YAML::Node& config) {
 
 void ChristmasScene::addParticle(const glm::vec3& worldPos, float worldSize, const glm::vec4& color,
                                  const glm::vec3& right, const glm::vec3& up) {
+    addParticleTo(particleVertices_, worldPos, worldSize, color, right, up);
+}
+
+void ChristmasScene::addParticleTo(std::vector<ParticleVertex>& out, const glm::vec3& worldPos, float worldSize,
+                                   const glm::vec4& color, const glm::vec3& right, const glm::vec3& up) {
     const glm::vec3 r = right * (worldSize * 0.5f);
     const glm::vec3 u = up * (worldSize * 0.5f);
     const ParticleVertex corners[4] = {
@@ -647,7 +961,7 @@ void ChristmasScene::addParticle(const glm::vec3& worldPos, float worldSize, con
         {worldPos - r + u, {-1.0f, 1.0f}, color},
     };
     for (int index : {0, 1, 2, 0, 2, 3}) {
-        particleVertices_.push_back(corners[index]);
+        out.push_back(corners[index]);
     }
 }
 
@@ -715,23 +1029,7 @@ void ChristmasScene::setupTreeLights(const YAML::Node& lights) {
         const glm::vec3 dir(std::cos(angle), 0.0f, std::sin(angle));
         float furthest = -1.0f;
         for (const Mesh& mesh : model->meshes()) {
-            for (size_t i = 0; i + 2 < mesh.indices_.size(); i += 3) {
-                const glm::vec3& a = mesh.vertices_[mesh.indices_[i]].position;
-                const glm::vec3 edge1 = mesh.vertices_[mesh.indices_[i + 1]].position - a;
-                const glm::vec3 edge2 = mesh.vertices_[mesh.indices_[i + 2]].position - a;
-                // Moller-Trumbore ray/triangle intersection
-                const glm::vec3 p = glm::cross(dir, edge2);
-                const float det = glm::dot(edge1, p);
-                if (std::fabs(det) < 1e-8f) continue;
-                const glm::vec3 s = origin - a;
-                const float u = glm::dot(s, p) / det;
-                if (u < 0.0f || u > 1.0f) continue;
-                const glm::vec3 q = glm::cross(s, edge1);
-                const float v = glm::dot(dir, q) / det;
-                if (v < 0.0f || u + v > 1.0f) continue;
-                const float t = glm::dot(edge2, q) / det;
-                if (t > furthest) furthest = t;
-            }
+            furthest = std::max(furthest, furthestHit(mesh, origin, dir));
         }
         return furthest;
     };
@@ -908,17 +1206,13 @@ float ChristmasScene::bulbLevel(LightPattern pattern, int bulb, int colorCount, 
     return 1.0f;
 }
 
-// Fills lightVertices_ with this frame's bulbs as camera-facing dots
+// Adds this frame's tree bulbs to lightVertices_ as camera-facing dots
 void ChristmasScene::buildTreeLights(const glm::mat4& villageToWorld, const glm::vec3& right,
                                      const glm::vec3& up, float time) {
-    lightVertices_.clear();
     const float worldSize = lightSize_ * glm::length(glm::vec3(villageToWorld[0])) * kCmPerMetre;
     const int colorCount = static_cast<int>(lightColors_.size());
     const int patternCount = static_cast<int>(lightPatterns_.size());
 
-    // Reuse addParticle's quad building, then keep the result for the bloom pass
-    std::vector<ParticleVertex> saved;
-    saved.swap(particleVertices_);
     for (const LitTree& tree : litTrees_) {
         const float treeTime = time + tree.timeOffset;
         const LightPattern pattern = lightPatterns_[static_cast<int>(treeTime / lightPatternSeconds_) % patternCount];
@@ -928,11 +1222,10 @@ void ChristmasScene::buildTreeLights(const glm::mat4& villageToWorld, const glm:
             const float level = bulbLevel(pattern, bulb, colorCount, treeTime);
             if (level < 0.02f) continue;    // off
             const glm::vec3 world = glm::vec3(toWorld * glm::vec4((*tree.bulbs)[i].position, 1.0f));
-            addParticle(world, worldSize, glm::vec4(lightColors_[bulb % colorCount] * lightBrightness_, level), right, up);
+            addParticleTo(lightVertices_, world, worldSize,
+                glm::vec4(lightColors_[bulb % colorCount] * lightBrightness_, level), right, up);
         }
     }
-    lightVertices_.swap(particleVertices_);
-    particleVertices_.swap(saved);
 }
 
 // The see-through things. They are tested against the solid village's depth, so buildings
@@ -940,7 +1233,8 @@ void ChristmasScene::buildTreeLights(const glm::mat4& villageToWorld, const glm:
 // each other.
 void ChristmasScene::drawAtmosphere(const glm::mat4& view, const glm::mat4& projection,
                                     const glm::mat4& villageToWorld, float time) {
-    const bool haveParticles = particleShader_ && (!snowflakes_.empty() || smokeEnabled_ || !litTrees_.empty());
+    const bool haveParticles = particleShader_
+        && (!snowflakes_.empty() || smokeEnabled_ || !litTrees_.empty() || sleighLights_ || trailCount_ > 0 || trainLights_);
     lastView_ = view;
     lastProjection_ = projection;
     if (!auroraShader_ && !haveParticles) return;
@@ -989,11 +1283,17 @@ void ChristmasScene::drawAtmosphere(const glm::mat4& view, const glm::mat4& proj
         particleShader_->setMat4("view", view);
         particleShader_->setMat4("projection", projection);
 
-        // --- Tree lights ---
+        // --- Lights: tree bulbs, sleigh lamps and the bulbs on its ropes ---
+        // Kept in lightVertices_ so the bloom pass can draw them again for their halo
+        lightVertices_.clear();
         if (!litTrees_.empty()) {
             buildTreeLights(villageToWorld, right, up, time);
-            drawParticles(lightVertices_, 0.5f);
         }
+        buildSleighLights(villageToWorld, right, up, glm::vec3(cameraToWorld[3]), time);
+        buildSleighTrail(villageToWorld, right, up, time);
+        buildTrainLights(villageToWorld, right, up, time);
+        flushParticles(0.02f);      // the ropes: hard-edged strips
+        drawParticles(lightVertices_, 0.5f);
 
         // --- Smoke ---
         // Puff k left the chimney `age` seconds ago, from wherever the chimney was then,
@@ -1109,6 +1409,7 @@ bool ChristmasScene::isGlowMesh(const Mesh& mesh) {
 // Pass::GlowOnly draws everything else black, so solid objects still hide the glow behind them.
 void ChristmasScene::drawInstances(const glm::mat4& villageToWorld, Pass pass) {
     const float litForSolid = pass == Pass::Colour ? 1.0f : 0.0f;
+    shader_->setVec3("selfLight", glm::vec3(0.0f));
     for (const Instance& instance : instances_) {
         shader_->setMat4("model", villageToWorld * instance.transform);
         for (Mesh& mesh : instance.model->meshes()) {
@@ -1125,6 +1426,7 @@ void ChristmasScene::drawInstances(const glm::mat4& villageToWorld, Pass pass) {
         shader_->setMat4("model", villageToWorld * item.model);
         shader_->setFloat("lit", (emissive > 0.0f && !item.alsoLit) ? 0.0f : litForSolid);
         shader_->setFloat("emissive", emissive);
+        shader_->setVec3("selfLight", item.selfLight);
         item.mesh->draw(*shader_, item.meshModel);
     }
 }

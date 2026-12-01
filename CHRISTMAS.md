@@ -135,6 +135,9 @@ To regenerate after editing the script (also re-renders the previews in `media/c
   - **Moon:** the Earth scene's moon model, drawn unlit in the north-west sky; it picks up the bloom halo.
 - **Tree lights.** A string of coloured bulbs spirals round every pine (1,120 bulbs on 28 trees). The string is fitted to each tree model at startup by casting rays out from the trunk line to find the surface, so it follows the tiers of branches. Each string steps through six patterns (steady, alternate, chase, fade, twinkle, one colour at a time), six seconds each, and each tree starts at a different point in the cycle. The bulbs are camera-facing dots drawn in both the main and bloom passes, so they get a halo. Settings are under `tree_lights:` in the config.
 - **Big tree lights.** The pack's decorated tree has its star and its string of lights as separate parts. The star is drawn glowing, with a slow pulse. The string is split at startup into its 192 separate bulbs (triangles that share a corner belong to the same bulb; the one much larger piece is the wire), ordered from the bottom of the tree up, and each bulb is switched by the same patterns as the pines. A bulb that is on keeps its own warm white colour and gets a halo. Settings are under `big_tree:` in the config.
+- **Sleigh lights.** Four warm lamps down each side of the sleigh, each with a soft pool of light hanging beneath it, and extra warm light on the sleigh, Santa and the reindeer so they stand out against the night. A rope runs from each front corner of the sleigh along its line of reindeer, sagging between them and following each reindeer's gallop, strung with coloured bulbs that blink through the same patterns as the trees. Settings are under `sleigh: lights:` in the config.
+- **Sleigh trail.** About 260 golden sparkles shed from the back of the sleigh. Each one stays where the sleigh was when it was shed, sinks slowly, shrinks and fades over 2.8 seconds, and flickers at its own rate; a few are nearly white. Settings are under `sleigh: trail:`.
+- **Train lights.** Coloured bulbs along both sides of the engine and both carts (placed on the bodywork by ray casts, blinking with the tree patterns), a warm headlamp on the engine's front with a glow thrown ahead, and extra warm light on the train. Settings are under `track: train: lights:`.
 - **Video recording** (`include/my_recorder.hpp`, `src/my_recorder.cpp`), for both scenes. The `r` key toggles it; frames are read back from the window and written as H.264 at the webcam's frame rate, repeating or skipping frames so the video plays at real speed.
 - **Development aids:** `--no_camera`, `--snapshot_path`, `--camera_image_path` and `--record_on_start`.
 
@@ -146,7 +149,6 @@ To regenerate after editing the script (also re-renders the previews in `media/c
 ## Ideas not yet decided
 
 - Sleigh follows the palm instead of flying a fixed loop, or switches between the two.
-- Reins or a harness line between the sleigh and the reindeer; they fly in formation but aren't joined.
 - The train slows for a station stop, or whistles as it passes the chapel.
 - A faint green tint on snow and rooftops that pulses with the aurora.
 - Stars in the sky, and snow that settles or swirls when the sleigh passes.
@@ -172,6 +174,7 @@ To regenerate after editing the script (also re-renders the previews in `media/c
   - macOS port: Apple Vision hand tracking, AVFoundation webcam, Retina fix (branch `macos-port`).
   - Chose the WillowBoxArt pack for characters, sleigh and train; added it locally and credited it.
   - Wrote `tools/blender/generate_village.py` and generated the first set of 16 village assets with preview renders.
+  - Lit the sleigh: lamps down its sides and ropes of Christmas lights to the reindeer. Then turned those down a little, gave the sleigh a golden glitter trail, and lit the train (side bulbs, headlamp).
   - Blinking Christmas lights on all the pines, and on the big tree, whose star now glows.
   - Video recording with the `r` key.
   - Step 6: atmosphere. Falling snow, aurora curtains, the moon, and smoke from the train's chimney.

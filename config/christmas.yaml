@@ -256,6 +256,37 @@ sleigh:
   bob_height: 0.3      # the reindeer's gallop: up and down, and nodding
   bob_pitch_deg: 7.0
   bob_period: 0.9      # seconds
+  # Golden sparkles shed from the back of the sleigh, drifting down and twinkling out.
+  # Remove the block (or set count to 0) to switch the trail off.
+  trail:
+    count: 260
+    life: 2.8                        # seconds a sparkle lasts, so the trail is this long in time
+    from: [0.0, 0.7, -1.6]           # back of the sleigh: sideways, up, forward (metres, before `scale`)
+    spread: 0.8                      # how far sparkles scatter from the line of flight
+    fall: 0.6                        # metres per second they sink
+    size: [0.32, 0.06]               # metres across when new and when about to vanish
+    color: [1.0, 0.80, 0.30]
+    brightness: 1.6
+  # Lamps down both sides of the sleigh, and ropes strung with Christmas lights from the
+  # sleigh along each line of reindeer. Points are in metres on the model before `scale`:
+  # sideways (mirrored for the other side), up, forward.
+  lights:
+    enabled: true
+    self_light: 0.4                  # warm light on the sleigh, Santa and the reindeer, as if from the lamps
+    lamp_color: [1.0, 0.80, 0.45]
+    lamps_per_side: 4
+    lamp_back: [1.0, 0.35, -1.15]    # the row of lamps runs between these two points
+    lamp_front: [1.0, 0.35, 1.0]
+    lamp_brightness: 1.3
+    lamp_size: 0.28
+    lamp_beam: 0.16                  # the soft pool of light under each lamp; 0 turns it off
+    rope_from: [0.45, 0.75, 1.5]     # where each rope leaves the sleigh
+    rope_on_reindeer: [0.0, 1.05, 0.0]   # where it meets each reindeer's back
+    rope_width: 0.05
+    rope_sag: 0.25                   # how far each span dips in the middle
+    rope_color: [0.45, 0.30, 0.16]
+    rope_bulb_spacing: 0.45          # these bulbs use the colours and patterns from tree_lights
+    rope_bulb_size: 0.2
 
 # --- Train track ------------------------------------------------------------
 # A rounded octagon built from the pack's modular track kit: eight long straights joined
@@ -299,6 +330,18 @@ track:
     # Parts of the model that steer on their own round the curves, by object name
     cars: ["Engine", "GiftCart", "PassengerCart", "Coupler_01", "Coupler_02"]
     wheel_name: "Wheel"  # objects with this in their name roll
+    # Christmas lights along both sides of each car (colours and patterns from
+    # tree_lights), a headlamp, and some warm light on the train itself
+    lights:
+      enabled: true
+      self_light: 0.4          # how strongly the train is lit by its own lights
+      bulb_spacing: 0.5        # village metres between bulbs
+      bulb_height: 0.62        # how far up each car's side the string runs (0 bottom, 1 top)
+      bulb_size: 0.18
+      headlamp_height_cm: 19.0 # height of the lamp on the engine's front, in the model's cm
+      headlamp_brightness: 1.6
+      headlamp_size: 0.45
+      headlamp_beam: 0.25      # the glow thrown ahead of the engine; 0 turns it off
     smoke:
       enabled: true
       chimney_cm: [-69.0, 32.0, 0.0]   # top of the chimney in the train model: x (front is -x), up, sideways

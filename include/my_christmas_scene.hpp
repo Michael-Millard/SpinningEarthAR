@@ -47,6 +47,7 @@ private:
         glm::mat4 meshModel;    // extra per-mesh transform in model space (spinning wheels)
         float emissive = 0.0f;  // above 0: drawn unlit at this brightness whatever the mesh is called (the moon)
         bool alsoLit = false;   // with emissive: keep the ordinary lighting and add the glow on top
+        glm::vec3 selfLight{0.0f};  // extra light added to the ordinary lighting (the lamp-lit sleigh)
     };
     std::vector<DrawItem> moving_;
 
@@ -77,12 +78,29 @@ private:
         std::vector<TrainWheel> wheels;
         float frontX = 0.0f;    // the two points that are held on the track (model X, cm)
         float rearX = 0.0f;
+        glm::vec3 boundsMin{0.0f};
+        glm::vec3 boundsMax{0.0f};
+        std::vector<glm::vec3> bulbs;   // Christmas lights along both sides (model space, cm)
     };
     std::vector<TrainCar> trainCars_;
     float trainSpeed_ = 0.0f;       // kit cm per second along the loop
     float trainStart_ = 0.0f;       // kit cm along the loop at time 0
     float trainDirection_ = 1.0f;   // -1 runs the loop the other way
     float railTop_ = 9.0f;
+
+    // Train lights: coloured bulbs along the sides of each car, a headlamp on the engine,
+    // and some warm light on the train itself
+    bool trainLights_ = false;
+    glm::vec3 trainSelfLight_{0.0f};
+    float trainBulbSize_ = 0.18f;           // metres
+    bool haveHeadlamp_ = false;
+    glm::vec3 headlamp_{0.0f};              // engine model space, cm
+    glm::vec3 headlampColor_{1.0f, 0.85f, 0.55f};
+    float headlampBrightness_ = 1.6f;
+    float headlampSize_ = 0.45f;            // metres
+    float headlampBeam_ = 0.25f;            // strength of the glow thrown ahead of the engine
+    void setupTrainLights(const YAML::Node& lights);
+    void buildTrainLights(const glm::mat4& villageToWorld, const glm::vec3& right, const glm::vec3& up, float time);
 
     // --- Sleigh ---
     // The sleigh, Santa and the reindeer fly a banked circle above the village. Each one
@@ -106,6 +124,41 @@ private:
     float bobHeight_ = 0.35f;
     float bobPitchDeg_ = 7.0f;
     float bobPeriod_ = 0.9f;
+
+    // Sleigh lights: lamps down both sides of the sleigh, and ropes strung with Christmas
+    // lights running from the sleigh along each line of reindeer
+    bool sleighLights_ = false;
+    std::vector<glm::mat4> flyerTransforms_;    // this frame's flyers_, model space -> village space
+    int sleighFlyer_ = -1;                      // index of the sleigh in flyers_
+    std::vector<int> teamFlyers_[2];            // reindeer down the left and right lines, nearest first
+    glm::vec3 sleighSelfLight_{0.0f};           // warm light on the sleigh, Santa and the reindeer
+    glm::vec3 lampColor_{1.0f, 0.80f, 0.45f};
+    float lampBrightness_ = 1.5f;
+    float lampSize_ = 0.3f;                     // metres
+    float lampBeam_ = 0.2f;                     // strength of the soft pool of light under each lamp
+    std::vector<glm::vec3> lampPoints_;         // sleigh model space, cm
+    glm::vec3 ropeFrom_{45.0f, 75.0f, 150.0f};  // on the sleigh, cm; x is mirrored for the other side
+    glm::vec3 ropeOnReindeer_{0.0f, 105.0f, 0.0f};
+    float ropeWidth_ = 0.05f;                   // metres
+    float ropeSag_ = 0.25f;                     // metres each span dips in the middle
+    float ropeBulbSpacing_ = 0.45f;             // metres
+    float ropeBulbSize_ = 0.2f;
+    glm::vec3 ropeColor_{0.45f, 0.30f, 0.16f};
+    glm::mat4 flyerToVillage(const Flyer& flyer, float time) const;
+
+    // Sleigh trail: golden sparkles shed behind the sleigh, drifting down and twinkling out
+    int trailCount_ = 0;
+    float trailLife_ = 2.8f;                    // seconds
+    glm::vec3 trailFrom_{0.0f, 70.0f, -160.0f}; // back of the sleigh, model space, cm
+    float trailSpread_ = 0.6f;                  // metres
+    float trailFall_ = 0.6f;                    // metres per second
+    glm::vec2 trailSize_{0.32f, 0.06f};         // metres across, new and old
+    glm::vec3 trailColor_{1.0f, 0.80f, 0.30f};
+    float trailBrightness_ = 1.6f;
+    void buildSleighTrail(const glm::mat4& villageToWorld, const glm::vec3& right, const glm::vec3& up, float time);
+
+    void buildSleighLights(const glm::mat4& villageToWorld, const glm::vec3& right, const glm::vec3& up,
+                           const glm::vec3& cameraPos, float time);
 
     std::unique_ptr<Shader> shader_;
     std::map<std::string, std::unique_ptr<Model>> models_;  // keyed by file path
@@ -181,6 +234,8 @@ private:
     std::vector<ParticleVertex> particleVertices_;
     void addParticle(const glm::vec3& worldPos, float worldSize, const glm::vec4& color,
                      const glm::vec3& right, const glm::vec3& up);
+    static void addParticleTo(std::vector<ParticleVertex>& out, const glm::vec3& worldPos, float worldSize,
+                              const glm::vec4& color, const glm::vec3& right, const glm::vec3& up);
     void flushParticles(float softness);
     void drawParticles(const std::vector<ParticleVertex>& vertices, float softness);
 
