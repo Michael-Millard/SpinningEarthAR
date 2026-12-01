@@ -40,6 +40,71 @@ private:
     };
     static bool isGlowMesh(const Mesh& mesh);
 
+    // Something that moves: placed afresh every frame by updateMotion()
+    struct DrawItem {
+        Mesh* mesh;
+        glm::mat4 model;        // model space -> village space
+        glm::mat4 meshModel;    // extra per-mesh transform in model space (spinning wheels)
+    };
+    std::vector<DrawItem> moving_;
+
+    // --- Train ---
+    // The loop as a chain of straights and arcs in the track kit's own space (cm), so
+    // a distance along the loop can be turned into a position and heading.
+    struct TrackSegment {
+        glm::vec3 start{0.0f};
+        float heading = 0.0f;       // degrees at the start; h points along (cos h, 0, sin h)
+        float length = 0.0f;
+        float radius = 0.0f;        // 0 for a straight; positive turns towards +Z
+        float startDistance = 0.0f; // distance along the loop where this segment begins
+    };
+    std::vector<TrackSegment> trackPath_;
+    float trackLength_ = 0.0f;
+    glm::mat4 trackToVillage_{1.0f};
+    void sampleTrack(float distance, glm::vec3& position, float& headingDeg) const;
+
+    // The train model is several objects. Each car (and each coupler) is steered on its own
+    // from two points along its length, so the train bends round the curves.
+    struct TrainWheel {
+        Mesh* mesh;
+        glm::vec3 centre;       // axle, in model space
+        float radius;
+    };
+    struct TrainCar {
+        std::vector<Mesh*> body;
+        std::vector<TrainWheel> wheels;
+        float frontX = 0.0f;    // the two points that are held on the track (model X, cm)
+        float rearX = 0.0f;
+    };
+    std::vector<TrainCar> trainCars_;
+    float trainSpeed_ = 0.0f;       // kit cm per second along the loop
+    float trainStart_ = 0.0f;       // kit cm along the loop at time 0
+    float trainDirection_ = 1.0f;   // -1 runs the loop the other way
+    float railTop_ = 9.0f;
+
+    // --- Sleigh ---
+    // The sleigh, Santa and the reindeer fly a banked circle above the village. Each one
+    // is placed on the circle by how far ahead of the sleigh it is.
+    struct Flyer {
+        Model* model;
+        float ahead;            // metres along the flight path in front of the sleigh
+        glm::vec3 offset;       // metres: x to the flyer's right, y up, z forward
+        float scale;
+        float phase;            // offsets the bobbing so the team doesn't move as one
+        float gallop;           // how much of the bob and pitch this flyer gets (0 = rides rigidly)
+    };
+    std::vector<Flyer> flyers_;
+    glm::vec2 flightCentre_{0.0f};
+    float flightRadius_ = 16.0f;
+    float flightHeight_ = 17.0f;
+    float flightDegPerSec_ = 18.0f;
+    float flightStartDeg_ = 0.0f;
+    float flightBankDeg_ = 12.0f;
+    float flightWave_ = 1.0f;       // metres the whole path rises and falls round the loop
+    float bobHeight_ = 0.35f;
+    float bobPitchDeg_ = 7.0f;
+    float bobPeriod_ = 0.9f;
+
     std::unique_ptr<Shader> shader_;
     std::map<std::string, std::unique_ptr<Model>> models_;  // keyed by file path
     std::map<std::string, std::string> modelPaths_;         // layout name -> file path
@@ -86,6 +151,9 @@ private:
     void setupMarker(const YAML::Node& marker);
     void buildLayout(const YAML::Node& layout);
     void buildTrack(const YAML::Node& track);
+    void setupTrain(const YAML::Node& train);
+    void setupSleigh(const YAML::Node& sleigh);
+    void updateMotion(float time);
 
     enum class Pass { Colour, GlowOnly };
     void drawInstances(const glm::mat4& villageToWorld, Pass pass);

@@ -52,6 +52,7 @@ A festive village that sits on a printed ArUco marker board on the table, seen t
 | Village pieces | Generated in Blender by `tools/blender/generate_village.py` | Not in the pack; simple shapes; one script keeps the style consistent and repeatable |
 | Look | Stylised, flat colours with gradients, smooth shading and bevels | Matches the pack; reads well at webcam resolution |
 | Reindeer and Santa motion | Rigid models with bobbing and banking, no leg animation | The engine has no skeletal animation |
+| Santa | In the sleigh, not on the plaza | There is one Santa |
 | Centrepiece | The pack's decorated tree in the middle of the plaza, scaled up to about 12 m | Wanted nice and big |
 | Train | Scaled up 8x and circling the whole village on a loop built from the modular track kit (a rounded octagon: 8 long straights and 8 wide 45-degree curves) | Looks better than stretching the pack's small ready-made oval |
 | Train smoke | Smoke from the engine's chimney, done with the other atmosphere effects | Needs the transparent pass |
@@ -109,7 +110,7 @@ To regenerate after editing the script (also re-renders the previews in `media/c
 | 2 | Scene refactor, config switch, village layout, track loop | Done |
 | 3 | Glow and night tint | Done |
 | 4 | ArUco tracking: village on the marker | Done, checked on a synthetic marker image; not yet tried on the live webcam |
-| 5 | Motion: train round the track, sleigh and reindeer overhead | Not started |
+| 5 | Motion: train round the track, sleigh and reindeer overhead | Done |
 | 6 | Atmosphere: snow, aurora, moon, train smoke | Not started |
 
 ### Done
@@ -122,20 +123,21 @@ To regenerate after editing the script (also re-renders the previews in `media/c
 - **Marker tracking** (`include/my_marker.hpp`, `src/my_marker.cpp`). Finds the marker with OpenCV's ArUco detector, solves for the camera pose, smooths it, and builds the projection from the camera's field of view so the village lines up with the webcam feed. When the marker is seen nearly head-on, where two tilts fit equally well, it keeps the one nearer the previous pose so the village doesn't flip. The scene owns the tracker; `main.cpp` just passes it the webcam frame.
 - **Night look.** The village is lit by cool moonlight, and the webcam feed is darkened, cooled and partly desaturated (`background_tint`, `background_saturation`) so the room reads as night. Meshes named `<asset>_glow` ignore the lighting and are drawn bright (`glow_brightness`).
 - **Bloom** (`shaders/fullscreen.vs`, `shaders/bloom.fs`). The glowing parts are drawn alone into a quarter-resolution image, with solid objects drawn black so they still hide the glow behind them; that image is blurred and added over the frame, giving each light a soft halo (`bloom_strength`, `bloom_spread`).
+- **Train.** The loop is also kept as a path of straights and arcs, so a distance along it gives a position and heading. The engine, the two carts and the two couplers are separate objects in the model and each is held on the track by two points (its first and last axles), so the train bends round the curves. Wheels roll without slipping. Speed, start piece, direction and the object names are under `track: train:` in the config.
+- **Sleigh.** Santa rides in the sleigh behind three pairs of reindeer on a banked circle above the rooftops. The path rises and falls gently, and each reindeer bobs and nods out of step with the others. Everything is under `sleigh:` in the config. Santa moved from the plaza into the sleigh.
 - **Development aids:** `--no_camera`, `--snapshot_path` and `--camera_image_path`.
 
 ### Still to do
 
 4. **Marker tracking follow-ups.** Try it on the live webcam and tune `camera_fov_deg`; calibrate the camera properly if the estimate isn't good enough; consider a multi-marker board.
-5. **Motion.**
-   - Train: follow the loop, with the engine and each cart steering separately round the curves (they are separate objects in the model) and the wheels turning.
-   - Sleigh: Santa in the sleigh behind a team of reindeer on a banked loop with some bobbing, reusing the Spitfire orbit maths. They are parked by the chapel for now.
 6. **Atmosphere.** Transparent pass (blending on, depth writes off, drawn last), then falling snow, the aurora (swaying curtain ribbons with scrolling noise and additive blending), the moon, and smoke from the train's chimney.
 7. **Hand interaction.** Decide what the hand does once the village sits on the marker.
 
 ## Ideas not yet decided
 
 - Sleigh follows the palm instead of flying a fixed loop, or switches between the two.
+- Reins or a harness line between the sleigh and the reindeer; they fly in formation but aren't joined.
+- The train slows for a station stop, or whistles as it passes the chapel.
 - A faint green tint on snow and rooftops that pulses with the aurora.
 - Warm light spilling from windows and lamp posts onto the snow around them (the halo is only in the air for now).
 - The pack's decorated tree has no separate glow meshes, so its baubles don't shine. Could pick its lights out by colour, or add fairy lights of our own around it.
@@ -159,6 +161,7 @@ To regenerate after editing the script (also re-renders the previews in `media/c
   - macOS port: Apple Vision hand tracking, AVFoundation webcam, Retina fix (branch `macos-port`).
   - Chose the WillowBoxArt pack for characters, sleigh and train; added it locally and credited it.
   - Wrote `tools/blender/generate_village.py` and generated the first set of 16 village assets with preview renders.
+  - Step 5: motion. The train runs round the loop with its carts steering separately and its wheels turning; the sleigh, Santa and six reindeer circle overhead.
   - Step 3: night look. Moonlit village, darkened and cooled webcam feed, glowing windows, lanterns and fairy lights with a bloom halo.
   - Step 4: ArUco marker tracking. The village sits on the printed marker (`anchor: marker` in `config/christmas.yaml`); `anchor: hand` keeps the old view. Added `--camera_image_path`.
   - Steps 1 and 2: loader fixes, `Scene` classes, `scene` setting, `config/christmas.yaml` with the village layout and the train loop, village shader. Ground disc enlarged to 60 m with a level ring for the track.

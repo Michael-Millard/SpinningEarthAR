@@ -154,7 +154,6 @@ layout:
   - {model: pine_tree_small,  at: [21, -17.5],    rot: 35}
 
   # Characters and gifts from the pack, around the big tree (scaled up so they read at village size)
-  - {model: santa,       at: [2.6, -4.4],  rot: -31,  scale: 1.8}
   - {model: elf,         at: [-2.4, -4.6], rot: 28,   scale: 1.8}
   - {model: gingerbread, at: [0.2, -5.2],  rot: 0,    scale: 1.6}
   - {model: snowman,     at: [4.6, -6.8],  rot: -34,  scale: 1.5}
@@ -168,10 +167,30 @@ layout:
   - {model: gift_box_1,  at: [1.6, 3.4],   rot: 200,  scale: 1.8}
   - {model: candy_cane,  at: [-4.3, 0.2],  rot: 90,   scale: 2.0}
 
-  # Sleigh and reindeer parked by the chapel until they learn to fly
-  - {model: sleigh,   at: [5.5, 8.6],  rot: 115, scale: 1.3}
-  - {model: reindeer, at: [2.2, 9.6],  rot: 110, scale: 1.3}
-  - {model: reindeer, at: [0.1, 10.4], rot: 110, scale: 1.3}
+# --- Sleigh -----------------------------------------------------------------
+# Santa's sleigh and its reindeer fly a banked circle above the village, anticlockwise
+# seen from above. Distances are in village metres.
+sleigh:
+  model: sleigh
+  rider: santa
+  team: reindeer
+  scale: 1.3
+  centre: [0, 0]
+  radius: 15.0
+  height: 16.0         # above the ground; the big tree is about 12 m tall
+  deg_per_sec: 20.0    # 18 seconds a lap
+  start_deg: 200.0     # where on the circle the sleigh is at time 0 (0 is east, 90 is north)
+  bank_deg: 14.0       # lean into the turn
+  wave_height: 1.2     # the path rises and falls this much, twice a lap
+  rider_offset: [0.0, 0.55, -0.35]   # Santa's place in the sleigh: right, up, forward
+  rider_scale: 1.0
+  pairs: 3             # reindeer, two abreast
+  lead: 3.6            # sleigh to the first pair
+  spacing: 2.9         # between pairs
+  pair_gap: 1.5        # between the two reindeer in a pair
+  bob_height: 0.3      # the reindeer's gallop: up and down, and nodding
+  bob_pitch_deg: 7.0
+  bob_period: 0.9      # seconds
 
 # --- Train track ------------------------------------------------------------
 # A rounded octagon built from the pack's modular track kit: eight long straights joined
@@ -210,6 +229,10 @@ track:
     - curve_45_wide_r
   train:
     path: "3d_models/christmas/willowboxart/FBX/Train/WBA_Vehicle_Train.fbx"
-    on_piece: 4          # index into `sequence` of the piece the train is parked on
+    on_piece: 4          # index into `sequence` of the piece the train starts on
+    speed: 5.0           # village metres per second; 0 parks it
+    # Parts of the model that steer on their own round the curves, by object name
+    cars: ["Engine", "GiftCart", "PassengerCart", "Coupler_01", "Coupler_02"]
+    wheel_name: "Wheel"  # objects with this in their name roll
     rail_top_cm: 9.0     # height of the rail tops above the track's snap point
     reverse: false
