@@ -1,0 +1,44 @@
+.gitignore
+  s_7bdbc73c65de27::t_48fa868389778f 14
+  s_7bdbc73c65de27::t_f208fc81464976 15-17
+src/my_webcam.cpp
+  s_7bdbc73c65de27::t_a5d4f61da8fe0d 3-5,8-21,24,33-34,36,60-77,79
+CMakeLists.txt
+  s_7bdbc73c65de27::t_b3f9b793106932 110-111
+  s_7bdbc73c65de27::t_6f78674cad68c2 9,39-49,97,102,127
+  s_7bdbc73c65de27::t_31d7e0f32acff0 104-109
+  s_7bdbc73c65de27::t_edfd79a35018d1 4-8,10,50-52,70-79,90-96,98-101,103,112-114,117,120-121,123-126,128-133
+include/my_hands.hpp
+  s_7bdbc73c65de27::t_0092ce8bd39b76 56
+  s_7bdbc73c65de27::t_04206e5464865f 6,8,19,22-24,27-32,38-40,46-49,62-64,67
+src/my_hands_vision.mm
+  s_7bdbc73c65de27::t_f046b82d5ef186 63-66
+  s_7bdbc73c65de27::t_19f66a2659c6b6 1-62,67-164
+src/my_hands.cpp
+  s_7bdbc73c65de27::t_ef8ed36f1f26c3 3-7,31-35,107,155,161-165
+  s_7bdbc73c65de27::t_600ae78680cb96 166-167
+README.md
+  s_7bdbc73c65de27::t_58c6804b24fa52 57-69
+include/KHR/khrplatform.h
+  s_7bdbc73c65de27::t_057b456cbc1591 1-311
+include/glad/glad.h
+  s_7bdbc73c65de27::t_9bf5953ae5d6a6 1-3694
+main.cpp
+  s_7bdbc73c65de27::t_02ed6c6e9c41e6 26-28,38-41,130-134,160-161,172,178,191,242,247,249-251
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "d21fc42eaf997d9a8a9f6a9487098aab48637113",
+  "prompts": {},
+  "sessions": {
+    "s_7bdbc73c65de27": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "05c6574f-6203-45ea-b059-f9535aac203a",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Michael Millard <michaelmillard14@gmail.com>"
+    }
+  }
+}
