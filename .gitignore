@@ -12,3 +12,6 @@ onnx_models/
 media/*.avi
 media/*.mp4
 media/*.mov
+
+# macOS
+.DS_Store

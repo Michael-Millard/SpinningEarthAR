@@ -1,5 +1,10 @@
 #include <my_hands.hpp>
 
+// YOLO (OpenCV DNN) backend. On macOS, src/my_hands_vision.mm is built instead.
+
+HandTracker::HandTracker() = default;
+HandTracker::~HandTracker() = default;
+
 bool HandTracker::load(const std::string& detectorOnnxPath,
                        int detectorInput,
                        bool applySmoothing,
@@ -23,10 +28,11 @@ bool HandTracker::load(const std::string& detectorOnnxPath,
     }
 }
 
-void HandTracker::setBackendTarget(int backend, int target) {
-    if (!detNet_.empty()) { 
-        detNet_.setPreferableBackend(backend); 
-        detNet_.setPreferableTarget(target); 
+void HandTracker::preferGpu() {
+    // Prefer CUDA if available; OpenCV falls back to CPU otherwise
+    if (!detNet_.empty()) {
+        detNet_.setPreferableBackend(cv::dnn::DNN_BACKEND_CUDA);
+        detNet_.setPreferableTarget(cv::dnn::DNN_TARGET_CUDA);
     }
 }
 
@@ -98,7 +104,7 @@ std::vector<HandResult> HandTracker::runPalmDetector_(const cv::Mat& frameBGR) {
 
             boundingBoxes.push_back(boundingBox);
             confidenceScores.push_back(confidence);
-            results.push_back({boundingBox, confidence});
+            results.push_back({boundingBox, confidence, {}});
         }
 
         // NMS
@@ -146,10 +152,17 @@ std::vector<HandResult> HandTracker::infer(const cv::Mat& frameBGR) {
             smoothed.width = static_cast<int>(smoothingAlpha_ * current.width + (1 - smoothingAlpha_) * smoothed.width);
             smoothed.height = static_cast<int>(smoothingAlpha_ * current.height + (1 - smoothingAlpha_) * smoothed.height);
 
-            hands.push_back({smoothed, handResults[i].score}); // Add smoothed ROI to `hands`
+            hands.push_back({smoothed, handResults[i].score, {}}); // Add smoothed ROI to `hands`
         }
     } else {
         hands = handResults; // No smoothing; use raw results
+    }
+
+    // No keypoints from the detector: use the box centre, nudged slightly up
+    // (+Y is down in image coords), as the palm anchor
+    for (auto& hand : hands) {
+        hand.palm = cv::Point2f(hand.roi.x + hand.roi.width * 0.5f,
+                                hand.roi.y + hand.roi.height * 0.5f - 15.0f);
     }
 
     return hands;

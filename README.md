@@ -54,6 +54,19 @@ To build and run SpinningEarthAR, ensure you have the following dependencies ins
 
 Ensure all dependencies are properly installed and configured before building the project. Refer to the build instructions below for more details.
 
+## macOS (Apple Silicon)
+
+On macOS the YOLO/ONNX detector is replaced by Apple's built-in [Vision hand-pose](https://developer.apple.com/documentation/vision/vndetecthumanhandposerequest) framework, so no model file, CUDA or OpenCV DNN is needed. The globe is anchored to the palm centre (the mean of the wrist and knuckle keypoints).
+
+```bash
+brew install cmake pkgconf glfw assimp opencv yaml-cpp glm
+make run
+```
+
+- The camera is opened by index through AVFoundation. `device_name` values such as `/dev/video0` fall back to the default camera; pass `--device_name 1` (or set it in the config) to pick another one.
+- The first run asks for camera permission for your terminal app (System Settings > Privacy & Security > Camera). Restart the terminal after granting it.
+- `model_path` and `onnx_input_size` are ignored on macOS.
+
 ## Usage
 
 ### Command-Line Options

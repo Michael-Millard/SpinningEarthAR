@@ -23,7 +23,9 @@
 void frameBufferSizeCallback(GLFWwindow* window, int width, int height);
 void processUserInput(GLFWwindow* window);
 
-// Global params for callback functions
+// Global params for callback functions.
+// These hold the framebuffer size in pixels, which differs from the window size
+// on HiDPI/Retina displays and changes when the window is resized.
 int screenWidth;
 int screenHeight;
 
@@ -33,6 +35,10 @@ int setupGLFW(GLFWwindow** window) {
     glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
     glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
     glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
+#ifdef __APPLE__
+    // macOS only provides core profiles as forward-compatible contexts
+    glfwWindowHint(GLFW_OPENGL_FORWARD_COMPAT, GL_TRUE);
+#endif
     glfwWindowHint(GLFW_DECORATED, GLFW_TRUE); 
 
     // glfw window creation
@@ -121,6 +127,11 @@ int main(int argc, char** argv) {
     screenWidth = options.screenWidth;
     screenHeight = options.screenHeight;
 
+    // Webcam frame size. Kept separate from screenWidth/screenHeight, which
+    // setupGLFW overwrites with the framebuffer size.
+    const int videoWidth = static_cast<int>(options.screenWidth);
+    const int videoHeight = static_cast<int>(options.screenHeight);
+
     // Window
     GLFWwindow* window = nullptr;
     if (setupGLFW(&window) != 0) {
@@ -146,8 +157,8 @@ int main(int argc, char** argv) {
     camera.setZoomEnabled(false);
 
     // Webcam (For device name, run: $ v4l2-ctl --list-devices)
-    MyWebcam webcam(options.webcamName, options.deviceName, screenWidth, screenHeight, options.fps);
-    cv::Mat currentFrame(cv::Size(screenWidth, screenHeight), CV_8UC3);
+    MyWebcam webcam(options.webcamName, options.deviceName, videoWidth, videoHeight, options.fps);
+    cv::Mat currentFrame(cv::Size(videoWidth, videoHeight), CV_8UC3);
     std::string errMsg;
     int initRead = webcam.readFrame(currentFrame, errMsg);
     if (initRead != 0) {
@@ -158,13 +169,13 @@ int main(int argc, char** argv) {
     // Hand tracker setup 
     HandTracker handTracker;
     std::string handErr;
-    bool handsReady = handTracker.load(options.onnxModelPath, screenWidth, options.applySmoothing, handErr);
+    bool handsReady = handTracker.load(options.onnxModelPath, options.onnxInputSize, options.applySmoothing, handErr);
     if (!handsReady) {
         std::cerr << "HandTracker load failed: " << handErr << std::endl;
         return -1;
     } else {
         // Prefer GPU if available; else fall back to default
-        handTracker.setBackendTarget(cv::dnn::DNN_BACKEND_CUDA, cv::dnn::DNN_TARGET_CUDA);
+        handTracker.preferGpu();
     }
 
     // Background Quad
@@ -177,7 +188,7 @@ int main(int argc, char** argv) {
     float prevFrame = 0.0f;
     float elapsedTime = 0.0f;
     glm::vec3 earthPos = glm::vec3(0.0f);
-    cv::Point2i prevPalmPos(screenWidth / 2, screenHeight / 2);
+    cv::Point2i prevPalmPos(videoWidth / 2, videoHeight / 2);
     while (!glfwWindowShouldClose(window))
     {
         // Clear screen colour and buffers
@@ -228,14 +239,16 @@ int main(int argc, char** argv) {
             }
             
             // Check if plausible match (nearby to previous palm, starting in centre of frame)
-            cv::Point2i handPalmPos = bestHand.roi.tl() + cv::Point2i(bestHand.roi.width / 2, bestHand.roi.height / 2);
+            cv::Point2i handPalmPos(cvRound(bestHand.palm.x), cvRound(bestHand.palm.y));
             float distToPrevPalm = cv::norm(handPalmPos - prevPalmPos);
             if (distToPrevPalm < 100.0f) {
                 // Use bounding box center of best hand as palm point
                 if (handPalmPos.x >= 0 && handPalmPos.y >= 0 && handPalmPos.x < currentFrame.cols && handPalmPos.y < currentFrame.rows) {
-                    glm::vec2 palmVideoPx(handPalmPos.x, handPalmPos.y - 15); // Small nudge higher (+Y axis is down in image coords)
+                    glm::vec2 palmVideoPx(bestHand.palm.x, bestHand.palm.y);
                     glm::ivec2 winSize(screenWidth, screenHeight);
-                    glm::vec2 palmWinPx = palmVideoPx; // assuming webcam fills window; adjust if letterboxed
+                    // The webcam frame is stretched over the whole framebuffer: scale video px to framebuffer px
+                    glm::vec2 palmWinPx(palmVideoPx.x * winSize.x / static_cast<float>(currentFrame.cols),
+                                        palmVideoPx.y * winSize.y / static_cast<float>(currentFrame.rows));
                     earthPos = screenToWorldOnPlane(view, projection, winSize.x, winSize.y, palmWinPx, options.initPosition.z);
                 }
                 prevPalmPos = handPalmPos;
