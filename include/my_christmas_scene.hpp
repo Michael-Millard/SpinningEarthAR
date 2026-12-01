@@ -46,6 +46,7 @@ private:
         glm::mat4 model;        // model space -> village space
         glm::mat4 meshModel;    // extra per-mesh transform in model space (spinning wheels)
         float emissive = 0.0f;  // above 0: drawn unlit at this brightness whatever the mesh is called (the moon)
+        bool alsoLit = false;   // with emissive: keep the ordinary lighting and add the glow on top
     };
     std::vector<DrawItem> moving_;
 
@@ -205,6 +206,18 @@ private:
     glm::mat4 lastView_{1.0f};
     glm::mat4 lastProjection_{1.0f};
     void setupTreeLights(const YAML::Node& lights);
+
+    // The big decorated tree: its star glows, and its string of lights is split into
+    // separate bulbs that blink through the same patterns as the pines
+    std::set<const Mesh*> hiddenMeshes_;    // drawn by updateMotion() instead of with the static layout
+    std::vector<Mesh> bigTreeBulbs_;        // one mesh per bulb, ordered from the bottom of the tree up
+    std::vector<Mesh> bigTreeWires_;        // the rest of the lights part (the wire)
+    std::vector<Mesh*> bigTreeStar_;
+    std::vector<glm::mat4> bigTreeTransforms_;  // one per placed tree
+    float bigTreeBulbBrightness_ = 1.5f;
+    float bigTreeStarBrightness_ = 1.3f;
+    float bigTreeStarPulse_ = 0.15f;
+    void setupBigTree(const YAML::Node& tree);
     static float bulbLevel(LightPattern pattern, int bulb, int colorCount, float time);
     void buildTreeLights(const glm::mat4& villageToWorld, const glm::vec3& right, const glm::vec3& up, float time);
 

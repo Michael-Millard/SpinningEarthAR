@@ -4,6 +4,7 @@
 #include <cmath>
 #include <filesystem>
 #include <iostream>
+#include <tuple>
 
 #include <glm/gtc/matrix_transform.hpp>
 #include <yaml-cpp/yaml.h>
@@ -99,6 +100,7 @@ ChristmasScene::ChristmasScene(const CLIOptions& options) {
     if (config["track"]) buildTrack(config["track"]);
     if (config["sleigh"]) setupSleigh(config["sleigh"]);
     if (config["tree_lights"]) setupTreeLights(config["tree_lights"]);
+    if (config["big_tree"]) setupBigTree(config["big_tree"]);
     setupAtmosphere(config);
 
     if (!missingFiles_.empty()) {
@@ -496,6 +498,28 @@ void ChristmasScene::updateMotion(float time) {
         }
     }
 
+    // --- Big tree: glowing star, blinking bulbs ---
+    const int colorCount = std::max(1, static_cast<int>(lightColors_.size()));
+    for (size_t t = 0; t < bigTreeTransforms_.size(); ++t) {
+        const glm::mat4& treeToVillage = bigTreeTransforms_[t];
+        const float star = bigTreeStarBrightness_ * (1.0f + bigTreeStarPulse_ * std::sin(time * 2.0f));
+        for (Mesh* mesh : bigTreeStar_) {
+            moving_.push_back({mesh, treeToVillage, glm::mat4(1.0f), star});
+        }
+        for (Mesh& wire : bigTreeWires_) {
+            moving_.push_back({&wire, treeToVillage, glm::mat4(1.0f)});
+        }
+        const float treeTime = time + 1.3f + 3.1f * static_cast<float>(t);
+        const LightPattern pattern = lightPatterns_.empty() ? LightPattern::Steady
+            : lightPatterns_[static_cast<size_t>(treeTime / lightPatternSeconds_) % lightPatterns_.size()];
+        for (size_t i = 0; i < bigTreeBulbs_.size(); ++i) {
+            // A bulb that is off is drawn as an ordinary unlit-looking object: emissive 0
+            const float level = bulbLevel(pattern, static_cast<int>(i), colorCount, treeTime);
+            moving_.push_back({&bigTreeBulbs_[i], treeToVillage, glm::mat4(1.0f),
+                level * bigTreeBulbBrightness_, true});
+        }
+    }
+
     // --- Moon ---
     if (moonModel_) {
         const glm::mat4 moonToVillage = moonToVillage_ * rotateY(moonSpinDegPerSec_ * time);
@@ -759,6 +783,100 @@ void ChristmasScene::setupTreeLights(const YAML::Node& lights) {
     std::cout << "Christmas scene: " << bulbCount << " lights on " << litTrees_.size() << " trees." << std::endl;
 }
 
+// Finds the star and the string of lights in the big tree's model by part name, and
+// breaks the string up into its separate bulbs
+void ChristmasScene::setupBigTree(const YAML::Node& tree) {
+    Model* model = getModel(valueOr(tree, "model", std::string("christmas_tree")));
+    if (!model) return;
+    const std::string starName = valueOr(tree, "star", std::string("Star"));
+    const std::string lightsName = valueOr(tree, "lights", std::string("Lights"));
+    bigTreeBulbBrightness_ = valueOr(tree, "brightness", bigTreeBulbBrightness_);
+    bigTreeStarBrightness_ = valueOr(tree, "star_brightness", bigTreeStarBrightness_);
+    bigTreeStarPulse_ = valueOr(tree, "star_pulse", bigTreeStarPulse_);
+
+    for (const Instance& instance : instances_) {
+        if (instance.model == model) bigTreeTransforms_.push_back(instance.transform);
+    }
+    if (bigTreeTransforms_.empty()) return;
+
+    struct Piece { std::vector<Vertex> vertices; std::vector<unsigned int> indices; float height = 0.0f; };
+    std::vector<Piece> bulbs;
+    for (Mesh& mesh : model->meshes()) {
+        const std::string& name = mesh.nodeName_.empty() ? mesh.meshName_ : mesh.nodeName_;
+        if (!starName.empty() && name.find(starName) != std::string::npos) {
+            hiddenMeshes_.insert(&mesh);
+            bigTreeStar_.push_back(&mesh);
+            continue;
+        }
+        if (lightsName.empty() || name.find(lightsName) == std::string::npos) continue;
+        hiddenMeshes_.insert(&mesh);
+
+        // Triangles that share a corner belong to the same piece. Corners are matched by
+        // position, because the file repeats a vertex wherever its normal or UV differs.
+        std::map<std::tuple<int, int, int>, int> byPosition;
+        std::vector<int> corner(mesh.vertices_.size());
+        std::vector<int> parent;
+        for (size_t i = 0; i < mesh.vertices_.size(); ++i) {
+            const glm::vec3& p = mesh.vertices_[i].position;
+            const auto key = std::make_tuple(static_cast<int>(std::lround(p.x * 100.0f)),
+                static_cast<int>(std::lround(p.y * 100.0f)), static_cast<int>(std::lround(p.z * 100.0f)));
+            auto inserted = byPosition.emplace(key, static_cast<int>(parent.size()));
+            if (inserted.second) parent.push_back(static_cast<int>(parent.size()));
+            corner[i] = inserted.first->second;
+        }
+        auto root = [&parent](int a) {
+            while (parent[a] != a) {
+                parent[a] = parent[parent[a]];
+                a = parent[a];
+            }
+            return a;
+        };
+        for (size_t i = 0; i + 2 < mesh.indices_.size(); i += 3) {
+            const int a = root(corner[mesh.indices_[i]]);
+            for (int k = 1; k < 3; ++k) {
+                const int b = root(corner[mesh.indices_[i + k]]);
+                if (a != b) parent[b] = a;
+            }
+        }
+
+        // Gather each piece's triangles into a mesh of its own
+        std::map<int, Piece> pieces;
+        std::map<int, std::map<unsigned int, unsigned int>> remap;
+        for (size_t i = 0; i < mesh.indices_.size(); ++i) {
+            const unsigned int index = mesh.indices_[i];
+            const int id = root(corner[index]);
+            Piece& piece = pieces[id];
+            auto inserted = remap[id].emplace(index, static_cast<unsigned int>(piece.vertices.size()));
+            if (inserted.second) piece.vertices.push_back(mesh.vertices_[index]);
+            piece.indices.push_back(inserted.first->second);
+        }
+
+        // The bulbs are all the same size; anything much bigger is the wire they hang on
+        std::vector<size_t> sizes;
+        for (const auto& entry : pieces) sizes.push_back(entry.second.indices.size());
+        std::sort(sizes.begin(), sizes.end());
+        const size_t typical = sizes.empty() ? 0 : sizes[sizes.size() / 2];
+        for (auto& entry : pieces) {
+            Piece& piece = entry.second;
+            if (piece.indices.size() > typical * 3) {
+                bigTreeWires_.emplace_back(piece.vertices, piece.indices, mesh.textures_, name + "_wire");
+                continue;
+            }
+            for (const Vertex& v : piece.vertices) piece.height += v.position.y;
+            piece.height /= static_cast<float>(piece.vertices.size());
+            bulbs.push_back(std::move(piece));
+        }
+        // All bulb meshes share the string's texture
+        std::sort(bulbs.begin(), bulbs.end(), [](const Piece& a, const Piece& b) { return a.height < b.height; });
+        for (const Piece& piece : bulbs) {
+            bigTreeBulbs_.emplace_back(piece.vertices, piece.indices, mesh.textures_, name + "_bulb");
+        }
+        bulbs.clear();
+    }
+    std::cout << "Christmas scene: big tree has " << bigTreeBulbs_.size() << " bulbs and "
+              << bigTreeStar_.size() << " star part(s)." << std::endl;
+}
+
 // How bright one bulb is (0 to 1) under a pattern at a moment in time
 float ChristmasScene::bulbLevel(LightPattern pattern, int bulb, int colorCount, float time) {
     const float kTwoPi = 6.28318530718f;
@@ -994,6 +1112,7 @@ void ChristmasScene::drawInstances(const glm::mat4& villageToWorld, Pass pass) {
     for (const Instance& instance : instances_) {
         shader_->setMat4("model", villageToWorld * instance.transform);
         for (Mesh& mesh : instance.model->meshes()) {
+            if (!hiddenMeshes_.empty() && hiddenMeshes_.count(&mesh)) continue;
             const bool glow = isGlowMesh(mesh);
             shader_->setFloat("lit", glow ? 0.0f : litForSolid);
             shader_->setFloat("emissive", glow ? glowBrightness_ : 0.0f);
@@ -1004,7 +1123,7 @@ void ChristmasScene::drawInstances(const glm::mat4& villageToWorld, Pass pass) {
         const float emissive = item.emissive > 0.0f ? item.emissive
             : (isGlowMesh(*item.mesh) ? glowBrightness_ : 0.0f);
         shader_->setMat4("model", villageToWorld * item.model);
-        shader_->setFloat("lit", emissive > 0.0f ? 0.0f : litForSolid);
+        shader_->setFloat("lit", (emissive > 0.0f && !item.alsoLit) ? 0.0f : litForSolid);
         shader_->setFloat("emissive", emissive);
         item.mesh->draw(*shader_, item.meshModel);
     }

@@ -220,6 +220,18 @@ tree_lights:
   # string. fade: all breathe in and out. twinkle: random flicker. colours: one colour at a time.
   patterns: [steady, alternate, chase, fade, twinkle, colours]
 
+# --- Big tree ---------------------------------------------------------------
+# The decorated tree in the plaza. Its star glows, and the bulbs on its string of lights
+# blink through the same `patterns` as the pines above. Remove the block to leave the
+# tree as it comes.
+big_tree:
+  model: christmas_tree
+  star: "Star"           # part of the model that glows (matched by name)
+  star_brightness: 1.3
+  star_pulse: 0.15       # how much the star's glow swells and fades; 0 holds it steady
+  lights: "Lights"       # part of the model that is split into separate bulbs
+  brightness: 1.5        # of a bulb that is on
+
 # --- Sleigh -----------------------------------------------------------------
 # Santa's sleigh and its reindeer fly a banked circle above the village, anticlockwise
 # seen from above. Distances are in village metres.
