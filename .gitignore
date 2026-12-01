@@ -12,3 +12,9 @@ onnx_models/
 media/*.avi
 media/*.mp4
 media/*.mov
+# Third-party Christmas asset pack (WillowBoxArt): its licence forbids
+# redistributing the asset files, so download it yourself (see CREDITS.md)
+3d_models/christmas/willowboxart/
+
+# macOS
+.DS_Store

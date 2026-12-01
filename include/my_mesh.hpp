@@ -32,6 +32,8 @@ public:
     std::vector<unsigned int> indices_;
     std::vector<Texture> textures_;
     std::string meshName_;
+    std::string nodeName_;                  // Name of the scene node the mesh hangs off (the object name in FBX files)
+    glm::mat4 nodeTransform_{1.0f};         // Node-to-model transform, already baked into vertices_
 
     // Init the mesh
     Mesh(std::vector<Vertex> vertices, std::vector<unsigned int> indices, const std::vector<Texture>& textures, const std::string meshName) 

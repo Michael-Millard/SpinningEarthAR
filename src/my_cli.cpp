@@ -34,6 +34,36 @@ CLIOptions parseCli(int argc, char** argv) {
         if (isFlag(a, "-h", "--help")) {
             opts.show_help = true;
             break;
+        } else if (isFlag(a, "--scene", "--scene_name")) {
+            if (i + 1 < args.size()) {
+                opts.scene = args[++i];
+            } else {
+                std::cerr << "Missing value for --scene\n";
+            }
+        } else if (isFlag(a, "--christmas_config_path", "--christmas_config")) {
+            if (i + 1 < args.size()) {
+                opts.christmasConfigPath = args[++i];
+            } else {
+                std::cerr << "Missing value for --christmas_config_path\n";
+            }
+        } else if (isFlag(a, "--no_camera", "--no-camera")) {
+            opts.noCamera = true;
+        } else if (isFlag(a, "--snapshot_path", "--snapshot")) {
+            if (i + 1 < args.size()) {
+                opts.snapshotPath = args[++i];
+            } else {
+                std::cerr << "Missing value for --snapshot_path\n";
+            }
+        } else if (isFlag(a, "--snapshot_after", "--snapshot_delay")) {
+            if (i + 1 < args.size()) {
+                try {
+                    opts.snapshotAfter = std::stof(args[++i]);
+                } catch (...) {
+                    std::cerr << "Invalid float for --snapshot_after\n";
+                }
+            } else {
+                std::cerr << "Missing value for --snapshot_after\n";
+            }
         } else if (isFlag(a, "--screen_width", "--width")) {
             if (i + 1 < args.size()) {
                 try {
@@ -304,6 +334,11 @@ void printHelp(const char* prog) {
         << " [options]" << '\n'
         << "\n"
         << "Options:\n"
+        << "  --scene <earth|christmas>              Scene to draw over the webcam feed (default: earth)\n"
+        << "  --christmas_config_path <string>          Christmas scene layout file (default: config/christmas.yaml)\n"
+        << "  --no_camera                               Run without a webcam: plain background, no hand tracking\n"
+        << "  --snapshot_path <string>                  Save one frame to this image file, then exit\n"
+        << "  --snapshot_after <float>                  Seconds to wait before the snapshot (default: 1.0)\n"
         << "  --webcam_name <string>                    Name of the webcam (default: Webcam)\n"
         << "  --device_name <string>                    Device name (default: /dev/video0)\n"
         << "  --screen_width <int>                      Screen width (default: 640)\n"

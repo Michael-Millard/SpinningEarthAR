@@ -1,0 +1,186 @@
+# Christmas village scene (select it with `scene: christmas` in config.yaml or `--scene christmas`)
+#
+# Coordinates in this file are map coordinates in metres: [x, y] with x to the east and
+# y to the north, origin at the centre of the plaza. `rot` is degrees anticlockwise seen
+# from above. Models face south (-y) at rot 0; a model at [x, y] faces the plaza with
+# rot = atan2(-x, y).
+
+# --- View -------------------------------------------------------------------
+# Until marker tracking gives the village a real pose, it follows the hand, tipped
+# towards the camera and slowly spinning.
+units_per_metre: 0.26        # world units per metre of village (overall size on screen)
+tilt_deg: 30.0
+spin_deg_per_sec: 6.0
+spin_start_deg: 0.0
+
+# --- Lighting ---------------------------------------------------------------
+# Directions are in village space: x east, y up, z south. Colours are RGB, 0 to 1.
+vertex_shader_path: "shaders/earth_shader.vs"
+fragment_shader_path: "shaders/village_shader.fs"
+light_direction: [0.45, 1.0, 0.6]    # towards the light
+light_color: [0.48, 0.45, 0.40]
+sky_color: [0.50, 0.55, 0.66]        # ambient on surfaces facing up
+ground_color: [0.30, 0.31, 0.36]     # ambient on surfaces facing down
+
+# --- Models -----------------------------------------------------------------
+# Generated village assets are found by name in this folder (<name>.obj).
+village_model_dir: "3d_models/christmas/village"
+
+# Anything else needs a path. These come from the WillowBoxArt pack, which is not stored
+# in the repo (see CREDITS.md); missing files are skipped with a warning.
+models:
+  christmas_tree: "3d_models/christmas/willowboxart/FBX/Tree/WBA_Environment_ChristmasTree.fbx"
+  santa:          "3d_models/christmas/willowboxart/FBX/Characters/WBA_Character_Santa.fbx"
+  elf:            "3d_models/christmas/willowboxart/FBX/Characters/WBA_Character_Elf.fbx"
+  reindeer:       "3d_models/christmas/willowboxart/FBX/Characters/WBA_Character_Reindeer.fbx"
+  snowman:        "3d_models/christmas/willowboxart/FBX/Characters/WBA_Character_Snowman.fbx"
+  gingerbread:    "3d_models/christmas/willowboxart/FBX/Characters/WBA_Character_Gingerbread.fbx"
+  sleigh:         "3d_models/christmas/willowboxart/FBX/Sleigh/WBA_Vehicle_SantaSleigh.fbx"
+  gift_sack:      "3d_models/christmas/willowboxart/FBX/Gifts/WBA_Prop_GiftSack.fbx"
+  gift_box_1:     "3d_models/christmas/willowboxart/FBX/Gifts/WBA_Prop_GiftBox_01.fbx"
+  gift_box_2:     "3d_models/christmas/willowboxart/FBX/Gifts/WBA_Prop_GiftBox_02.fbx"
+  gift_box_3:     "3d_models/christmas/willowboxart/FBX/Gifts/WBA_Prop_GiftBox_03.fbx"
+  gift_box_4:     "3d_models/christmas/willowboxart/FBX/Gifts/WBA_Prop_GiftBox_04.fbx"
+  gift_bag_1:     "3d_models/christmas/willowboxart/FBX/Gifts/WBA_Prop_GiftBag_01.fbx"
+  gift_bag_2:     "3d_models/christmas/willowboxart/FBX/Gifts/WBA_Prop_GiftBag_02.fbx"
+  candy_cane:     "3d_models/christmas/willowboxart/FBX/Decorations/WBA_Prop_CandyCane.fbx"
+
+# --- Layout -----------------------------------------------------------------
+# Each entry: model, at [x, y], and optionally rot (degrees), scale, height (metres).
+# The train track runs round the village between about 20 and 24 m from the centre,
+# so keep things inside 18 m or outside 25.5 m.
+layout:
+  - {model: snow_ground, at: [0, 0]}
+
+  # Centrepiece: the pack's decorated tree, scaled up to about 12 m
+  - {model: christmas_tree, at: [0, 0], scale: 3.5}
+
+  # Buildings, facing the plaza
+  - {model: chapel,          at: [1, 14],       rot: 0}
+  - {model: house_cottage,   at: [-12, 5.5],    rot: 65}
+  - {model: house_townhouse, at: [-12.5, -4.5], rot: 110}
+  - {model: house_bakery,    at: [12, 7],       rot: -60}
+  - {model: ice_rink,        at: [10.4, -8.1],  rot: 52}
+  - {model: skate_park,      at: [-3.0, -13.2], rot: -13}
+  - {model: market_stall,    at: [-5.6, -1.6],  rot: 106}
+  - {model: market_stall,    at: [5.8, 0.9],    rot: -81}
+
+  # Lamp posts round the plaza and along the paths
+  - {model: lamp_post, at: [4.1, 4.1]}
+  - {model: lamp_post, at: [-4.1, 4.1]}
+  - {model: lamp_post, at: [-4.1, -4.1]}
+  - {model: lamp_post, at: [4.1, -4.1]}
+  - {model: lamp_post, at: [-7.5, 9.5]}
+  - {model: lamp_post, at: [8, 10.5]}
+  - {model: lamp_post, at: [1.5, -9]}
+  - {model: lamp_post, at: [13.5, 1.5]}
+  - {model: lamp_post, at: [-16.5, 1]}
+
+  # Benches and fences
+  - {model: bench, at: [0, 6.3],     rot: 0}
+  - {model: bench, at: [-2.8, -6.2], rot: 156}
+  - {model: bench, at: [6.3, -2.6],  rot: -112}
+  - {model: fence, at: [-8.4, 12.2], rot: 30}
+  - {model: fence, at: [-6.3, 13.4], rot: 30}
+  - {model: fence, at: [9.2, 12.8],  rot: -25}
+  - {model: fence, at: [11.4, 11.8], rot: -25}
+
+  # Snow piles
+  - {model: snow_pile_a, at: [-4.8, 8.2]}
+  - {model: snow_pile_a, at: [8.2, 3.2],   rot: 60}
+  - {model: snow_pile_b, at: [-8.2, -2.2], rot: 30}
+  - {model: snow_pile_b, at: [4.5, 10.5],  rot: 100}
+  - {model: snow_pile_a, at: [-10.5, -9.5], rot: 200}
+
+  # Pines inside the track loop
+  - {model: pine_tree_tall,   at: [-7, 14.5]}
+  - {model: pine_tree_tall,   at: [8.5, 14],     rot: 40}
+  - {model: pine_tree_tall,   at: [-16.5, 0.5],  rot: 80}
+  - {model: pine_tree_tall,   at: [17.3, 0.8],   rot: 10}
+  - {model: pine_tree_medium, at: [-15, 10.5],   rot: 60}
+  - {model: pine_tree_medium, at: [-3, 17],      rot: 20}
+  - {model: pine_tree_small,  at: [3.6, -17.2],  rot: 50}
+  - {model: pine_tree_small,  at: [-13, -11.5],  rot: 50}
+  - {model: pine_tree_small,  at: [-9.5, 0.8]}
+  - {model: pine_tree_small,  at: [7.8, 5.8],    rot: 50}
+  - {model: pine_tree_small,  at: [-7.8, -6.6]}
+  - {model: pine_tree_small,  at: [13.5, 12],    rot: 20}
+
+  # Pines outside the loop, so the train passes behind and in front of trees
+  - {model: pine_tree_tall,   at: [26.6, 4.7]}
+  - {model: pine_tree_medium, at: [22.9, 13.8],   rot: 30}
+  - {model: pine_tree_tall,   at: [16.7, 20.6],   rot: 60}
+  - {model: pine_tree_small,  at: [9, 25],        rot: 10}
+  - {model: pine_tree_medium, at: [4.7, 26.6],    rot: 80}
+  - {model: pine_tree_tall,   at: [-11.4, 24.5],  rot: 20}
+  - {model: pine_tree_medium, at: [-19.5, 17.5],  rot: 50}
+  - {model: pine_tree_medium, at: [-23.4, 13.5],  rot: 50}
+  - {model: pine_tree_tall,   at: [-26.6, -4.7],  rot: 70}
+  - {model: pine_tree_small,  at: [-25.5, 3.5]}
+  - {model: pine_tree_medium, at: [-17.4, -20.7], rot: 15}
+  - {model: pine_tree_tall,   at: [-2.4, -27.4],  rot: 45}
+  - {model: pine_tree_small,  at: [-10, -24.5],   rot: 15}
+  - {model: pine_tree_medium, at: [13.5, -23.4],  rot: 65}
+  - {model: pine_tree_tall,   at: [24.5, -11.4],  rot: 5}
+  - {model: pine_tree_small,  at: [21, -17.5],    rot: 35}
+
+  # Characters and gifts from the pack, around the big tree (scaled up so they read at village size)
+  - {model: santa,       at: [2.6, -4.4],  rot: -31,  scale: 1.8}
+  - {model: elf,         at: [-2.4, -4.6], rot: 28,   scale: 1.8}
+  - {model: gingerbread, at: [0.2, -5.2],  rot: 0,    scale: 1.6}
+  - {model: snowman,     at: [4.6, -6.8],  rot: -34,  scale: 1.5}
+  - {model: gift_sack,   at: [4.3, -2.4],  rot: -60,  scale: 1.6}
+  - {model: gift_box_1,  at: [-3.4, -2.2], rot: 20,   scale: 2.2}
+  - {model: gift_box_2,  at: [-1.4, -3.5], rot: 50,   scale: 2.0}
+  - {model: gift_box_3,  at: [1.2, -3.6],  rot: -15,  scale: 2.2}
+  - {model: gift_box_4,  at: [3.3, 1.6],   rot: 40,   scale: 2.2}
+  - {model: gift_bag_1,  at: [-3.3, 1.8],  rot: -30,  scale: 2.2}
+  - {model: gift_bag_2,  at: [-0.8, 3.7],  rot: 170,  scale: 2.2}
+  - {model: gift_box_1,  at: [1.6, 3.4],   rot: 200,  scale: 1.8}
+  - {model: candy_cane,  at: [-4.3, 0.2],  rot: 90,   scale: 2.0}
+
+  # Sleigh and reindeer parked by the chapel until they learn to fly
+  - {model: sleigh,   at: [5.5, 8.6],  rot: 115, scale: 1.3}
+  - {model: reindeer, at: [2.2, 9.6],  rot: 110, scale: 1.3}
+  - {model: reindeer, at: [0.1, 10.4], rot: 110, scale: 1.3}
+
+# --- Train track ------------------------------------------------------------
+# A rounded octagon built from the pack's modular track kit: eight long straights joined
+# by eight wide 45-degree curves. `end` and `heading` are the kit's own connection data
+# (cm and degrees, relative to the start of each piece).
+track:
+  scale: 8.0           # the kit is toy-sized; this makes the loop about 44 m across
+  centre: [0, 0]
+  rot: 22.5            # turn the octagon so its straights don't line up with the buildings
+  height: 0.02
+  pieces:
+    straight_long:
+      path: "3d_models/christmas/willowboxart/FBX/Track/WBA_Track_Straight_Long.fbx"
+      end: [118.4, 0.0]
+      heading: 0.0
+    curve_45_wide_r:
+      path: "3d_models/christmas/willowboxart/FBX/Track/WBA_Track_Curve_45_Wide_R.fbx"
+      end: [88.106, 36.494]
+      heading: 45.0
+  sequence:
+    - straight_long
+    - curve_45_wide_r
+    - straight_long
+    - curve_45_wide_r
+    - straight_long
+    - curve_45_wide_r
+    - straight_long
+    - curve_45_wide_r
+    - straight_long
+    - curve_45_wide_r
+    - straight_long
+    - curve_45_wide_r
+    - straight_long
+    - curve_45_wide_r
+    - straight_long
+    - curve_45_wide_r
+  train:
+    path: "3d_models/christmas/willowboxart/FBX/Train/WBA_Vehicle_Train.fbx"
+    on_piece: 4          # index into `sequence` of the piece the train is parked on
+    rail_top_cm: 9.0     # height of the rail tops above the track's snap point
+    reverse: false

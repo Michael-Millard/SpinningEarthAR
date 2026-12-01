@@ -54,6 +54,19 @@ To build and run SpinningEarthAR, ensure you have the following dependencies ins
 
 Ensure all dependencies are properly installed and configured before building the project. Refer to the build instructions below for more details.
 
+## macOS (Apple Silicon)
+
+On macOS the YOLO/ONNX detector is replaced by Apple's built-in [Vision hand-pose](https://developer.apple.com/documentation/vision/vndetecthumanhandposerequest) framework, so no model file, CUDA or OpenCV DNN is needed. The globe is anchored to the palm centre (the mean of the wrist and knuckle keypoints).
+
+```bash
+brew install cmake pkgconf glfw assimp opencv yaml-cpp glm
+make run
+```
+
+- The camera is opened by index through AVFoundation. `device_name` values such as `/dev/video0` fall back to the default camera; pass `--device_name 1` (or set it in the config) to pick another one.
+- The first run asks for camera permission for your terminal app (System Settings > Privacy & Security > Camera). Restart the terminal after granting it.
+- `model_path` and `onnx_input_size` are ignored on macOS.
+
 ## Usage
 
 ### Command-Line Options
@@ -66,6 +79,11 @@ Run the application with the following options:
 The defaults in config.yaml are pretty good. You shouldn't need to modify parameters much, just paths.
 
 #### Available Options:
+- `--scene <earth|christmas>`: Scene to draw over the webcam feed (default: earth). See [CHRISTMAS.md](CHRISTMAS.md) for the Christmas village.
+- `--christmas_config_path <string>`: Christmas scene layout file (default: config/christmas.yaml).
+- `--no_camera`: Run without a webcam: plain background, no hand tracking.
+- `--snapshot_path <string>`: Save one frame to this image file, then exit.
+- `--snapshot_after <float>`: Seconds to wait before the snapshot (default: 1.0).
 - `--webcam_name <string>`: Name of the webcam (default: Webcam).
 - `--device_name <string>`: Device name (default: /dev/video0).
 - `--screen_width <int>`: Screen width (default: 640).
@@ -165,6 +183,7 @@ See [CREDITS.md](CREDITS.md) for more:
 3. Thanks to Chenchanchong for the Moon 3D model: https://skfb.ly/pzJGt (licensed under Creative Commons Attribution: http://creativecommons.org/licenses/by/4.0/).
 4. Thanks to Nouman Ahsan for the Hand Detection dataset on which my YOLO models were trained: https://www.kaggle.com/datasets/nomihsa965/hand-detection-dataset-vocyolo-format?resource=download
 5. Thanks to Ultralytics for the YOLOv11 nano and small models.
+6. Christmas assets by WillowBoxArt (Stylized Christmas Pack): https://willowboxart.itch.io/stylized-christmas-asset-pack
 
 # Licence
 MIT License. See [LICENSE](LICENSE) for more.

@@ -20,6 +20,9 @@
 #include <map>
 #include <vector>
 #include <functional>
+#include <filesystem>
+#include <cstring>
+#include <limits>
 
 class Model
 {
@@ -30,6 +33,15 @@ public:
         loadModel(objPath);
         printModelDetails();
     }
+
+    // False if the file couldn't be read (the error has already been printed)
+    bool isLoaded() const { return !meshes_.empty(); }
+
+    const std::vector<Mesh>& meshes() const { return meshes_; }
+
+    // Axis-aligned bounds of the whole model, in model space
+    glm::vec3 boundsMin() const { return boundsMin_; }
+    glm::vec3 boundsMax() const { return boundsMax_; }
 
     // Draw the model (all its meshes)
     void draw(Shader& shader) {
@@ -54,6 +66,23 @@ private:
     std::string modelName_;
     std::vector<Mesh> meshes_;
     std::vector<Texture> loadedTextures_;
+    std::filesystem::path modelDir_;
+    glm::vec3 boundsMin_{std::numeric_limits<float>::max()};
+    glm::vec3 boundsMax_{std::numeric_limits<float>::lowest()};
+
+    // Textures are shared between models (many models use the same atlas)
+    static std::map<std::string, unsigned int>& textureCache() {
+        static std::map<std::string, unsigned int> cache;
+        return cache;
+    }
+
+    static glm::mat4 toGlm(const aiMatrix4x4& m) {
+        // Assimp matrices are row-major, glm is column-major
+        return glm::mat4(m.a1, m.b1, m.c1, m.d1,
+                         m.a2, m.b2, m.c2, m.d2,
+                         m.a3, m.b3, m.c3, m.d3,
+                         m.a4, m.b4, m.c4, m.d4);
+    }
 
     // Load a 3D model specified by path
     void loadModel(std::string const& path) {
@@ -67,24 +96,38 @@ private:
             return;
         }
 
+        modelDir_ = std::filesystem::path(path).parent_path();
+
         // Process ASSIMP's root node recursively
-        processNode(scene->mRootNode, scene);
+        processNode(scene->mRootNode, scene, glm::mat4(1.0f));
     }
 
-    // Processes a node recursively
-    void processNode(aiNode* node, const aiScene* scene) {
+    // Processes a node recursively, accumulating node transforms on the way down.
+    // Multi-part models (e.g. FBX files with separate objects) position their parts this way.
+    void processNode(aiNode* node, const aiScene* scene, const glm::mat4& parentTransform) {
+        glm::mat4 nodeTransform = parentTransform * toGlm(node->mTransformation);
+
         // Process each mesh located at current node
         for (unsigned int i = 0; i < node->mNumMeshes; i++) {
             aiMesh* mesh = scene->mMeshes[node->mMeshes[i]];
-            meshes_.push_back(processMesh(mesh, scene));
+            Mesh processed = processMesh(mesh, scene, nodeTransform);
+            processed.nodeName_ = node->mName.C_Str();
+            processed.nodeTransform_ = nodeTransform;
+            if (processed.meshName_.empty()) {
+                processed.meshName_ = processed.nodeName_;
+            }
+            meshes_.push_back(processed);
         }
         // Recursively process children nodes
         for (unsigned int i = 0; i < node->mNumChildren; i++) {
-            processNode(node->mChildren[i], scene);
+            processNode(node->mChildren[i], scene, nodeTransform);
         }
     }
 
-    Mesh processMesh(aiMesh* mesh, const aiScene* scene) {
+    Mesh processMesh(aiMesh* mesh, const aiScene* scene, const glm::mat4& nodeTransform) {
+        // Node transform is baked into the vertices so a model is always drawn in one space
+        const glm::mat3 normalTransform = glm::transpose(glm::inverse(glm::mat3(nodeTransform)));
+
         // Data to fill
         std::vector<Vertex> vertices;
         std::vector<unsigned int> indices;
@@ -99,14 +142,16 @@ private:
             vector.x = mesh->mVertices[i].x;
             vector.y = mesh->mVertices[i].y;
             vector.z = mesh->mVertices[i].z;
-            vertex.position = vector;
+            vertex.position = glm::vec3(nodeTransform * glm::vec4(vector, 1.0f));
+            boundsMin_ = glm::min(boundsMin_, vertex.position);
+            boundsMax_ = glm::max(boundsMax_, vertex.position);
 
             // Normals (if it has)
             if (mesh->HasNormals()) {
                 vector.x = mesh->mNormals[i].x;
                 vector.y = mesh->mNormals[i].y;
                 vector.z = mesh->mNormals[i].z;
-                vertex.normal = vector;
+                vertex.normal = glm::normalize(normalTransform * vector);
             }
 
             // Texture coords
@@ -137,6 +182,10 @@ private:
         
         // Diffuse textures
         std::vector<Texture> diffuseMaps = loadMaterialTextures(material, aiTextureType_DIFFUSE, "diffuseMap");
+        if (diffuseMaps.empty()) {
+            // PBR-style materials (e.g. FBX files exported from Maya) store their colour map as "base colour"
+            diffuseMaps = loadMaterialTextures(material, aiTextureType_BASE_COLOR, "diffuseMap");
+        }
         textures.insert(textures.end(), diffuseMaps.begin(), diffuseMaps.end());
 
         // Normal map textures
@@ -178,15 +227,45 @@ private:
         return textures;
     }
 
+    // Work out where a texture referenced by a model file actually is. Tries the path as
+    // written (relative to the working directory, as the bundled .mtl files expect), then
+    // relative to the model file (how FBX exporters write it, often with Windows separators).
+    std::string resolveTexturePath(const char* texturePath) const {
+        std::string normalised(texturePath);
+        for (char& c : normalised) {
+            if (c == '\\') c = '/';
+        }
+        const std::filesystem::path asWritten(normalised);
+        const std::filesystem::path candidates[] = {
+            asWritten,
+            modelDir_ / asWritten,
+            modelDir_ / asWritten.filename(),
+        };
+        std::error_code ec;
+        for (const auto& candidate : candidates) {
+            if (std::filesystem::is_regular_file(candidate, ec)) {
+                return candidate.lexically_normal().string();
+            }
+        }
+        return normalised;
+    }
+
     // Load texture
     unsigned int loadTexture(const char* texturePath) {
+        const std::string resolvedPath = resolveTexturePath(texturePath);
+        auto cached = textureCache().find(resolvedPath);
+        if (cached != textureCache().end()) {
+            return cached->second;
+        }
+
         unsigned int textureID;
         glGenTextures(1, &textureID);
 
         stbi_set_flip_vertically_on_load(false);
         int width, height, numChannels;
-        unsigned char* data = stbi_load(texturePath, &width, &height, &numChannels, 0);
+        unsigned char* data = stbi_load(resolvedPath.c_str(), &width, &height, &numChannels, 0);
         if (data) {
+            textureCache()[resolvedPath] = textureID;
             GLenum format = GL_RGB;
             if (numChannels == 1) {
                 format = GL_RED;
@@ -197,6 +276,7 @@ private:
             }
 
             glBindTexture(GL_TEXTURE_2D, textureID);
+            glPixelStorei(GL_UNPACK_ALIGNMENT, 1);  // rows of RGB/R data aren't always 4-byte aligned
             glTexImage2D(GL_TEXTURE_2D, 0, format, width, height, 0, format, GL_UNSIGNED_BYTE, data);
 
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
@@ -207,7 +287,8 @@ private:
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
             glGenerateMipmap(GL_TEXTURE_2D);
         } else {
-            std::cout << "Texture failed to load at path: " << texturePath << std::endl;
+            std::cout << "Texture failed to load at path: " << texturePath
+                      << " (model: " << modelName_ << ")" << std::endl;
         }
 
         stbi_image_free(data);
@@ -228,6 +309,10 @@ private:
         std::cout << "Model contains " << meshes_.size() << " mesh(es).\n";
         std::cout << "Total vertices: " << totalVertices << "\n";
         std::cout << "Total triangles: " << totalTriangles << "\n";
+        if (!meshes_.empty()) {
+            glm::vec3 size = boundsMax_ - boundsMin_;
+            std::cout << "Size (x, y, z): " << size.x << ", " << size.y << ", " << size.z << "\n";
+        }
         std::cout << "****************************\n\n";
     }
 };

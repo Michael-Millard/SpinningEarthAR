@@ -1,5 +1,10 @@
 # Configuration file for HandDetectorCpp
 
+# Which scene to draw over the webcam feed: earth or christmas
+# (or pass --scene on the command line)
+scene: earth
+christmas_config_path: "config/christmas.yaml"
+
 # Screen params
 screen_width: 640
 screen_height: 480
