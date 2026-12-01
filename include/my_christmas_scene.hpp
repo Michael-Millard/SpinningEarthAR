@@ -181,6 +181,32 @@ private:
     void addParticle(const glm::vec3& worldPos, float worldSize, const glm::vec4& color,
                      const glm::vec3& right, const glm::vec3& up);
     void flushParticles(float softness);
+    void drawParticles(const std::vector<ParticleVertex>& vertices, float softness);
+
+    // Tree lights: a string of coloured bulbs wound round each tree, blinking through a
+    // cycle of patterns like a shop-bought set
+    struct Bulb {
+        glm::vec3 position;     // model space, cm, just outside the tree's surface
+    };
+    struct LitTree {
+        const std::vector<Bulb>* bulbs;
+        glm::mat4 transform;    // model space -> village space
+        float timeOffset;       // so the trees aren't all in step
+    };
+    enum class LightPattern { Steady, Alternate, Chase, Fade, Twinkle, Colours };
+    std::map<Model*, std::vector<Bulb>> bulbsByModel_;
+    std::vector<LitTree> litTrees_;
+    std::vector<LightPattern> lightPatterns_;
+    std::vector<glm::vec3> lightColors_;
+    float lightPatternSeconds_ = 6.0f;
+    float lightSize_ = 0.2f;            // metres
+    float lightBrightness_ = 1.4f;
+    std::vector<ParticleVertex> lightVertices_;     // this frame's bulbs, drawn in both passes
+    glm::mat4 lastView_{1.0f};
+    glm::mat4 lastProjection_{1.0f};
+    void setupTreeLights(const YAML::Node& lights);
+    static float bulbLevel(LightPattern pattern, int bulb, int colorCount, float time);
+    void buildTreeLights(const glm::mat4& villageToWorld, const glm::vec3& right, const glm::vec3& up, float time);
 
     // Snow: each flake falls down its own column and wraps round to the top
     struct Snowflake {

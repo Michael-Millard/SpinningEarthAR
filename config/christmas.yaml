@@ -202,6 +202,24 @@ aurora:
     - {radius: 33.0, start_deg: 40,  end_deg: 185, base_height: 23.0, height: 14.0}
     - {radius: 23.0, start_deg: -10, end_deg: 110, base_height: 26.0, height: 10.0}
 
+# --- Tree lights ------------------------------------------------------------
+# A string of coloured bulbs wound round every tree of the listed models. Each string
+# steps through `patterns` in order, and each tree starts at a different point in the
+# cycle. Remove the block to switch the lights off.
+tree_lights:
+  models: [pine_tree_small, pine_tree_medium, pine_tree_tall]
+  spacing: 0.45          # metres between bulbs along the string
+  turns_per_metre: 0.9   # how tightly the string winds: turns per metre of height
+  from: 0.22             # where the string starts and ends, as a fraction of the tree's height
+  to: 0.93
+  size: 0.22             # metres across
+  brightness: 1.4
+  colors: [[1.0, 0.20, 0.15], [1.0, 0.75, 0.20], [0.20, 0.90, 0.35], [0.25, 0.55, 1.0]]
+  pattern_seconds: 6.0   # how long each pattern runs
+  # steady: all on. alternate: odd and even bulbs swap. chase: a lit stretch runs up the
+  # string. fade: all breathe in and out. twinkle: random flicker. colours: one colour at a time.
+  patterns: [steady, alternate, chase, fade, twinkle, colours]
+
 # --- Sleigh -----------------------------------------------------------------
 # Santa's sleigh and its reindeer fly a banked circle above the village, anticlockwise
 # seen from above. Distances are in village metres.

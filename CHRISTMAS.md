@@ -133,6 +133,7 @@ To regenerate after editing the script (also re-renders the previews in `media/c
   - **Train smoke:** puffs left behind at the chimney's position at the moment each was puffed, rising, growing and fading.
   - **Aurora** (`shaders/aurora.vs`, `shaders/aurora.fs`): three curtains, each a grid bent into a wavy arc in the northern sky by the vertex shader, green at the lower edge fading to violet, with shimmering rays, drawn with additive blending.
   - **Moon:** the Earth scene's moon model, drawn unlit in the north-west sky; it picks up the bloom halo.
+- **Tree lights.** A string of coloured bulbs spirals round every pine (1,120 bulbs on 28 trees). The string is fitted to each tree model at startup by casting rays out from the trunk line to find the surface, so it follows the tiers of branches. Each string steps through six patterns (steady, alternate, chase, fade, twinkle, one colour at a time), six seconds each, and each tree starts at a different point in the cycle. The bulbs are camera-facing dots drawn in both the main and bloom passes, so they get a halo. Settings are under `tree_lights:` in the config.
 - **Video recording** (`include/my_recorder.hpp`, `src/my_recorder.cpp`), for both scenes. The `r` key toggles it; frames are read back from the window and written as H.264 at the webcam's frame rate, repeating or skipping frames so the video plays at real speed.
 - **Development aids:** `--no_camera`, `--snapshot_path`, `--camera_image_path` and `--record_on_start`.
 
@@ -149,7 +150,7 @@ To regenerate after editing the script (also re-renders the previews in `media/c
 - A faint green tint on snow and rooftops that pulses with the aurora.
 - Stars in the sky, and snow that settles or swirls when the sleigh passes.
 - Warm light spilling from windows and lamp posts onto the snow around them (the halo is only in the air for now).
-- The pack's decorated tree has no separate glow meshes, so its baubles don't shine. Could pick its lights out by colour, or add fairy lights of our own around it.
+- Light up the big decorated tree. Its star and its string of lights are separate objects in the model (`..._Star`, `..._Lights`), so making them glow is a small change. Blinking the bulbs one by one is more work: the string is a single mesh, so it would have to be split into bulbs at load.
 - Soft blob shadows under objects (cheap) instead of real shadow rendering.
 - Chimney smoke puffs, a skater on the rink, carol singers by the tree.
 - Gifts dropping from the sleigh as it passes over houses.
@@ -171,6 +172,7 @@ To regenerate after editing the script (also re-renders the previews in `media/c
   - macOS port: Apple Vision hand tracking, AVFoundation webcam, Retina fix (branch `macos-port`).
   - Chose the WillowBoxArt pack for characters, sleigh and train; added it locally and credited it.
   - Wrote `tools/blender/generate_village.py` and generated the first set of 16 village assets with preview renders.
+  - Blinking Christmas lights on all the pines.
   - Video recording with the `r` key.
   - Step 6: atmosphere. Falling snow, aurora curtains, the moon, and smoke from the train's chimney.
   - Step 5: motion. The train runs round the loop with its carts steering separately and its wheels turning; the sleigh, Santa and six reindeer circle overhead.

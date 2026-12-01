@@ -98,6 +98,7 @@ ChristmasScene::ChristmasScene(const CLIOptions& options) {
     if (config["layout"]) buildLayout(config["layout"]);
     if (config["track"]) buildTrack(config["track"]);
     if (config["sleigh"]) setupSleigh(config["sleigh"]);
+    if (config["tree_lights"]) setupTreeLights(config["tree_lights"]);
     setupAtmosphere(config);
 
     if (!missingFiles_.empty()) {
@@ -555,7 +556,7 @@ void ChristmasScene::setupAtmosphere(const YAML::Node& config) {
             snowflakes_.push_back(flake);
         }
     }
-    if (!snowflakes_.empty() || smokeEnabled_) {
+    if (!snowflakes_.empty() || smokeEnabled_ || !litTrees_.empty()) {
         particleShader_ = std::make_unique<Shader>("shaders/particle.vs", "shaders/particle.fs");
         glGenVertexArrays(1, &particleVao_);
         glGenBuffers(1, &particleVbo_);
@@ -626,16 +627,194 @@ void ChristmasScene::addParticle(const glm::vec3& worldPos, float worldSize, con
     }
 }
 
-// Draws and empties particleVertices_. Expects particleShader_ in use with blending set up.
-void ChristmasScene::flushParticles(float softness) {
-    if (particleVertices_.empty()) return;
+// Expects particleShader_ in use with blending set up
+void ChristmasScene::drawParticles(const std::vector<ParticleVertex>& vertices, float softness) {
+    if (vertices.empty()) return;
     particleShader_->setFloat("softness", softness);
     glBindVertexArray(particleVao_);
     glBindBuffer(GL_ARRAY_BUFFER, particleVbo_);
-    glBufferData(GL_ARRAY_BUFFER, particleVertices_.size() * sizeof(ParticleVertex), particleVertices_.data(), GL_STREAM_DRAW);
-    glDrawArrays(GL_TRIANGLES, 0, static_cast<GLsizei>(particleVertices_.size()));
+    glBufferData(GL_ARRAY_BUFFER, vertices.size() * sizeof(ParticleVertex), vertices.data(), GL_STREAM_DRAW);
+    glDrawArrays(GL_TRIANGLES, 0, static_cast<GLsizei>(vertices.size()));
     glBindVertexArray(0);
+}
+
+// Draws and empties particleVertices_
+void ChristmasScene::flushParticles(float softness) {
+    drawParticles(particleVertices_, softness);
     particleVertices_.clear();
+}
+
+// Winds a string of bulbs round every placed tree of the listed models
+void ChristmasScene::setupTreeLights(const YAML::Node& lights) {
+    const float kTwoPi = 6.28318530718f;
+    const float spacing = std::max(1.0f, valueOr(lights, "spacing", 0.45f) * kCmPerMetre);
+    const float turnsPerMetre = valueOr(lights, "turns_per_metre", 0.9f);
+    const float from = valueOr(lights, "from", 0.22f);
+    const float to = valueOr(lights, "to", 0.93f);
+    const float standOff = valueOr(lights, "stand_off", 0.04f) * kCmPerMetre;
+    lightSize_ = valueOr(lights, "size", lightSize_);
+    lightBrightness_ = valueOr(lights, "brightness", lightBrightness_);
+    lightPatternSeconds_ = std::max(0.5f, valueOr(lights, "pattern_seconds", lightPatternSeconds_));
+
+    if (lights["colors"]) {
+        for (const auto& item : lights["colors"]) {
+            const auto rgb = item.as<std::vector<float>>();
+            if (rgb.size() == 3) lightColors_.push_back(glm::vec3(rgb[0], rgb[1], rgb[2]));
+        }
+    }
+    if (lightColors_.empty()) {
+        lightColors_ = {{1.0f, 0.20f, 0.15f}, {1.0f, 0.75f, 0.20f}, {0.20f, 0.90f, 0.35f}, {0.25f, 0.55f, 1.0f}};
+    }
+
+    static const std::map<std::string, LightPattern> kPatterns = {
+        {"steady", LightPattern::Steady}, {"alternate", LightPattern::Alternate},
+        {"chase", LightPattern::Chase}, {"fade", LightPattern::Fade},
+        {"twinkle", LightPattern::Twinkle}, {"colours", LightPattern::Colours},
+        {"colors", LightPattern::Colours},
+    };
+    if (lights["patterns"]) {
+        for (const auto& item : lights["patterns"]) {
+            auto found = kPatterns.find(item.as<std::string>());
+            if (found != kPatterns.end()) {
+                lightPatterns_.push_back(found->second);
+            } else {
+                std::cout << "Christmas scene: unknown light pattern '" << item.as<std::string>() << "'" << std::endl;
+            }
+        }
+    }
+    if (lightPatterns_.empty()) lightPatterns_ = {LightPattern::Steady};
+
+    // How far the tree's surface is from its trunk line, looking out sideways from a
+    // point on that line: the furthest triangle a horizontal ray hits
+    auto surfaceDistance = [](Model* model, float height, float angle) {
+        const glm::vec3 origin(0.0f, height, 0.0f);
+        const glm::vec3 dir(std::cos(angle), 0.0f, std::sin(angle));
+        float furthest = -1.0f;
+        for (const Mesh& mesh : model->meshes()) {
+            for (size_t i = 0; i + 2 < mesh.indices_.size(); i += 3) {
+                const glm::vec3& a = mesh.vertices_[mesh.indices_[i]].position;
+                const glm::vec3 edge1 = mesh.vertices_[mesh.indices_[i + 1]].position - a;
+                const glm::vec3 edge2 = mesh.vertices_[mesh.indices_[i + 2]].position - a;
+                // Moller-Trumbore ray/triangle intersection
+                const glm::vec3 p = glm::cross(dir, edge2);
+                const float det = glm::dot(edge1, p);
+                if (std::fabs(det) < 1e-8f) continue;
+                const glm::vec3 s = origin - a;
+                const float u = glm::dot(s, p) / det;
+                if (u < 0.0f || u > 1.0f) continue;
+                const glm::vec3 q = glm::cross(s, edge1);
+                const float v = glm::dot(dir, q) / det;
+                if (v < 0.0f || u + v > 1.0f) continue;
+                const float t = glm::dot(edge2, q) / det;
+                if (t > furthest) furthest = t;
+            }
+        }
+        return furthest;
+    };
+
+    std::set<Model*> models;
+    if (lights["models"]) {
+        for (const auto& item : lights["models"]) {
+            Model* model = getModel(item.as<std::string>());
+            if (!model || bulbsByModel_.count(model)) continue;
+            models.insert(model);
+
+            // Walk a spiral up the tree in small steps, dropping a bulb every `spacing`
+            // along the way
+            const float bottom = model->boundsMin().y;
+            const float height = model->boundsMax().y - bottom;
+            const float turns = turnsPerMetre * (to - from) * height / kCmPerMetre;
+            const int kSteps = 800;
+            std::vector<Bulb>& bulbs = bulbsByModel_[model];
+            glm::vec3 previous(0.0f);
+            bool havePrevious = false;
+            float sinceBulb = spacing;      // so the string starts with a bulb
+            for (int step = 0; step <= kSteps; ++step) {
+                const float along = static_cast<float>(step) / kSteps;
+                const float y = bottom + height * glm::mix(from, to, along);
+                const float angle = kTwoPi * turns * along;
+                const float distance = surfaceDistance(model, y, angle);
+                if (distance < 0.0f) continue;      // nothing there at this height
+                const glm::vec3 point(std::cos(angle) * (distance + standOff), y, std::sin(angle) * (distance + standOff));
+                if (havePrevious) sinceBulb += glm::length(point - previous);
+                previous = point;
+                havePrevious = true;
+                if (sinceBulb >= spacing) {
+                    bulbs.push_back({point});
+                    sinceBulb = 0.0f;
+                }
+            }
+        }
+    }
+
+    for (const Instance& instance : instances_) {
+        auto found = bulbsByModel_.find(instance.model);
+        if (found == bulbsByModel_.end() || found->second.empty()) continue;
+        // Start each tree somewhere different in the cycle of patterns
+        const float offset = static_cast<float>(litTrees_.size()) * 2.7f;
+        litTrees_.push_back({&found->second, instance.transform, offset});
+    }
+    size_t bulbCount = 0;
+    for (const LitTree& tree : litTrees_) bulbCount += tree.bulbs->size();
+    std::cout << "Christmas scene: " << bulbCount << " lights on " << litTrees_.size() << " trees." << std::endl;
+}
+
+// How bright one bulb is (0 to 1) under a pattern at a moment in time
+float ChristmasScene::bulbLevel(LightPattern pattern, int bulb, int colorCount, float time) {
+    const float kTwoPi = 6.28318530718f;
+    switch (pattern) {
+    case LightPattern::Steady:
+        return 1.0f;
+    case LightPattern::Alternate:
+        // Odd and even bulbs swap about every two-thirds of a second
+        return ((bulb + static_cast<int>(time * 1.5f)) % 2 == 0) ? 1.0f : 0.0f;
+    case LightPattern::Chase: {
+        // A lit stretch runs up the string, repeating every 8 bulbs
+        const float wave = std::cos(kTwoPi * (static_cast<float>(bulb) / 8.0f - time * 0.9f));
+        return std::pow(std::max(0.0f, wave), 3.0f);
+    }
+    case LightPattern::Fade:
+        // The whole string breathes in and out together
+        return 0.5f - 0.5f * std::cos(time * 2.2f);
+    case LightPattern::Twinkle: {
+        // Each bulb flickers at random, re-rolled five times a second
+        unsigned int n = static_cast<unsigned int>(bulb) * 374761393u
+            + static_cast<unsigned int>(time * 5.0f) * 668265263u;
+        n = (n ^ (n >> 13)) * 1274126177u;
+        return ((n ^ (n >> 16)) & 0xff) > 90 ? 1.0f : 0.08f;
+    }
+    case LightPattern::Colours:
+        // One colour at a time takes its turn
+        return (bulb % colorCount == static_cast<int>(time * 1.2f) % colorCount) ? 1.0f : 0.04f;
+    }
+    return 1.0f;
+}
+
+// Fills lightVertices_ with this frame's bulbs as camera-facing dots
+void ChristmasScene::buildTreeLights(const glm::mat4& villageToWorld, const glm::vec3& right,
+                                     const glm::vec3& up, float time) {
+    lightVertices_.clear();
+    const float worldSize = lightSize_ * glm::length(glm::vec3(villageToWorld[0])) * kCmPerMetre;
+    const int colorCount = static_cast<int>(lightColors_.size());
+    const int patternCount = static_cast<int>(lightPatterns_.size());
+
+    // Reuse addParticle's quad building, then keep the result for the bloom pass
+    std::vector<ParticleVertex> saved;
+    saved.swap(particleVertices_);
+    for (const LitTree& tree : litTrees_) {
+        const float treeTime = time + tree.timeOffset;
+        const LightPattern pattern = lightPatterns_[static_cast<int>(treeTime / lightPatternSeconds_) % patternCount];
+        const glm::mat4 toWorld = villageToWorld * tree.transform;
+        for (size_t i = 0; i < tree.bulbs->size(); ++i) {
+            const int bulb = static_cast<int>(i);
+            const float level = bulbLevel(pattern, bulb, colorCount, treeTime);
+            if (level < 0.02f) continue;    // off
+            const glm::vec3 world = glm::vec3(toWorld * glm::vec4((*tree.bulbs)[i].position, 1.0f));
+            addParticle(world, worldSize, glm::vec4(lightColors_[bulb % colorCount] * lightBrightness_, level), right, up);
+        }
+    }
+    lightVertices_.swap(particleVertices_);
+    particleVertices_.swap(saved);
 }
 
 // The see-through things. They are tested against the solid village's depth, so buildings
@@ -643,7 +822,9 @@ void ChristmasScene::flushParticles(float softness) {
 // each other.
 void ChristmasScene::drawAtmosphere(const glm::mat4& view, const glm::mat4& projection,
                                     const glm::mat4& villageToWorld, float time) {
-    const bool haveParticles = particleShader_ && (!snowflakes_.empty() || smokeEnabled_);
+    const bool haveParticles = particleShader_ && (!snowflakes_.empty() || smokeEnabled_ || !litTrees_.empty());
+    lastView_ = view;
+    lastProjection_ = projection;
     if (!auroraShader_ && !haveParticles) return;
 
     glEnable(GL_BLEND);
@@ -689,6 +870,12 @@ void ChristmasScene::drawAtmosphere(const glm::mat4& view, const glm::mat4& proj
         particleShader_->use();
         particleShader_->setMat4("view", view);
         particleShader_->setMat4("projection", projection);
+
+        // --- Tree lights ---
+        if (!litTrees_.empty()) {
+            buildTreeLights(villageToWorld, right, up, time);
+            drawParticles(lightVertices_, 0.5f);
+        }
 
         // --- Smoke ---
         // Puff k left the chimney `age` seconds ago, from wherever the chimney was then,
@@ -880,6 +1067,21 @@ void ChristmasScene::renderBloom(const glm::mat4& villageToWorld) {
     glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
     drawInstances(villageToWorld, Pass::GlowOnly);
+
+    // The tree lights are dots rather than meshes; add them so they get a halo too
+    if (!lightVertices_.empty() && particleShader_) {
+        glEnable(GL_BLEND);
+        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+        glDepthMask(GL_FALSE);
+        glDisable(GL_CULL_FACE);
+        particleShader_->use();
+        particleShader_->setMat4("view", lastView_);
+        particleShader_->setMat4("projection", lastProjection_);
+        drawParticles(lightVertices_, 0.5f);
+        glEnable(GL_CULL_FACE);
+        glDepthMask(GL_TRUE);
+        glDisable(GL_BLEND);
+    }
 
     // 2. Blur, alternating horizontal and vertical between the two targets
     glDisable(GL_DEPTH_TEST);
