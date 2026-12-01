@@ -1,0 +1,26 @@
+src/my_christmas_scene.cpp
+  s_6900d6b425d383::t_7443c5ec372e5d 101,559,630-632,636-637,639-643,647-819,825-827,874-879,1071-1084
+  s_6900d6b425d383::t_9cb9b00994514b 1085
+CHRISTMAS.md
+  s_6900d6b425d383::t_b4d09f48ee87f8 136,153,175
+include/my_christmas_scene.hpp
+  s_6900d6b425d383::t_7443c5ec372e5d 184-209
+config/christmas.yaml
+  s_6900d6b425d383::t_7443c5ec372e5d 205-222
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "d841c0501e49d8adfee722899f5045e0a7f96558",
+  "prompts": {},
+  "sessions": {
+    "s_6900d6b425d383": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "df7af26d-6c83-408d-8645-ba2ea0dfa85f",
+        "model": "unknown"
+      },
+      "human_author": "Michael Millard <michaelmillard14@gmail.com>"
+    }
+  }
+}
