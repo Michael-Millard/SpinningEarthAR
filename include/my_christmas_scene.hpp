@@ -2,6 +2,7 @@
 #define MY_CHRISTMAS_SCENE_HPP
 
 #include <my_cli.hpp>
+#include <my_marker.hpp>
 #include <my_model.hpp>
 #include <my_scene.hpp>
 #include <my_shader.hpp>
@@ -15,6 +16,9 @@
 namespace YAML { class Node; }
 
 // Christmas village: a layout of static models read from a YAML file (see config/christmas.yaml).
+//
+// The village either sits on a printed ArUco marker (`anchor: marker`) or follows the hand
+// (`anchor: hand`). Without a webcam frame it always uses the hand-following view.
 //
 // "Village space" is in centimetres, Y-up, matching the model files. The layout file uses
 // map coordinates in metres instead: [x, y] with x to the east and y to the north, which
@@ -44,6 +48,10 @@ private:
     float tiltDeg_ = 25.0f;             // tips the village towards the camera
     float spinDegPerSec_ = 6.0f;
     float spinDeg_ = 0.0f;
+
+    // Marker anchor
+    std::unique_ptr<MarkerTracker> markerTracker_;  // null when anchored to the hand
+    glm::mat4 villageToMarker_{1.0f};               // village space (cm) -> marker space (m)
     // Lighting, in village space (x east, y up, z south) so it turns with the village
     glm::vec3 lightDirection_{0.45f, 1.0f, 0.6f};
     glm::vec3 lightColor_{0.48f, 0.45f, 0.40f};
@@ -54,6 +62,7 @@ private:
     Model* getModel(const std::string& name);
     Model* getModelByPath(const std::string& path, const std::string& label);
 
+    void setupMarker(const YAML::Node& marker);
     void buildLayout(const YAML::Node& layout);
     void buildTrack(const YAML::Node& track);
 };

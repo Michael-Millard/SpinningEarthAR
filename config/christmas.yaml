@@ -5,9 +5,26 @@
 # from above. Models face south (-y) at rot 0; a model at [x, y] faces the plaza with
 # rot = atan2(-x, y).
 
-# --- View -------------------------------------------------------------------
-# Until marker tracking gives the village a real pose, it follows the hand, tipped
-# towards the camera and slowly spinning.
+# --- Anchor -----------------------------------------------------------------
+# marker: the village sits on a printed ArUco marker lying on the table.
+# hand:   the village follows your palm (see "Hand view" below).
+# Without a webcam (--no_camera) the hand view is always used.
+anchor: marker
+
+marker:
+  dictionary: "6x6_250"      # ArUco dictionary the marker was printed from
+  id: 30
+  side_mm: 201.5             # printed side length of the black square
+  camera_fov_deg: 55.0       # horizontal field of view of the webcam frame; an estimate until the camera is calibrated
+  village_scale: 0.01        # table metres per village metre: 0.01 is 1:100, a 60 cm wide village
+  rot_deg: 0.0               # turns the village on the marker; at 0, north is the top of the marker
+  centre: [0, 0]             # map point that sits on the middle of the marker
+  smoothing_seconds: 0.08    # steadies the pose; higher is calmer but lags more, 0 is off
+  hold_seconds: 0.4          # keep drawing this long after the marker drops out of view
+
+# --- Hand view --------------------------------------------------------------
+# With `anchor: hand` the village follows the hand, tipped towards the camera and
+# slowly spinning.
 units_per_metre: 0.26        # world units per metre of village (overall size on screen)
 tilt_deg: 30.0
 spin_deg_per_sec: 6.0

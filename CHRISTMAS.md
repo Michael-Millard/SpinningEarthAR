@@ -9,13 +9,28 @@ Working notes for the Christmas scene: the idea, what's decided, what exists, an
 ## Running it
 
 ```bash
-make run ARGS="--scene christmas"                 # over the webcam; the village follows your palm
+make run ARGS="--scene christmas"                 # over the webcam; the village sits on the printed marker
 make run ARGS="--scene christmas --no_camera"     # plain background, no webcam needed
 # Save one frame to an image and exit (handy for checking layout changes):
 ./build/MillSpinningGlobe --scene christmas --no_camera --snapshot_path /tmp/village.png
+# Use a photo of the marker in place of the webcam (handy for checking tracking):
+./build/MillSpinningGlobe --scene christmas --camera_image_path marker_photo.png
 ```
 
-Or set `scene: christmas` in `config/config.yaml`. The layout, lighting and track live in `config/christmas.yaml`; edit and rerun, no rebuild needed. Set `tilt_deg: 90` and `spin_deg_per_sec: 0` there for a top-down view while arranging things.
+Or set `scene: christmas` in `config/config.yaml`. The layout, lighting, track and marker settings live in `config/christmas.yaml`; edit and rerun, no rebuild needed. Set `tilt_deg: 90` and `spin_deg_per_sec: 0` there for a top-down view while arranging things (with `--no_camera`).
+
+### The marker
+
+Lay the printed ArUco marker flat on the table and point the webcam at it. The village appears centred on the marker with north (the chapel) towards the top of the marker, and disappears when the marker is covered or leaves the frame. The terminal prints a line each time the marker is found or lost.
+
+The `marker:` block in `config/christmas.yaml` holds:
+
+- `dictionary`, `id`, `side_mm`: which marker to follow and how big it was printed. A wrong `side_mm` makes the village the wrong size.
+- `camera_fov_deg`: the webcam's horizontal field of view. It is an estimate; if tall things like the tree lean or slide as the camera moves, adjust it.
+- `village_scale`, `rot_deg`, `centre`: how big the village is on the table, which way it faces, and which point of it sits on the marker.
+- `smoothing_seconds`, `hold_seconds`: how much to steady the pose and how long to keep drawing after the marker is lost.
+
+Set `anchor: hand` to go back to the village following your palm.
 
 ## The idea
 
@@ -93,7 +108,7 @@ To regenerate after editing the script (also re-renders the previews in `media/c
 | 1 | Model loader fixes for the pack | Done |
 | 2 | Scene refactor, config switch, village layout, track loop | Done |
 | 3 | Glow and night tint | Next |
-| 4 | ArUco tracking: village on the marker | Not started |
+| 4 | ArUco tracking: village on the marker | Done, checked on a synthetic marker image; not yet tried on the live webcam |
 | 5 | Motion: train round the track, sleigh and reindeer overhead | Not started |
 | 6 | Atmosphere: snow, aurora, moon, train smoke | Not started |
 
@@ -104,12 +119,13 @@ To regenerate after editing the script (also re-renders the previews in `media/c
 - **Village layout** in `config/christmas.yaml`: about 90 placed objects, read at startup.
 - **Track loop** laid from the kit's own connection data (where each piece ends and how far it turns), so other loop shapes are just a different `sequence` in the config. The scene warns if a sequence doesn't close.
 - **Village shader** (`shaders/village_shader.fs`): one directional light plus sky/ground ambient, tuned so snow doesn't blow out to flat white.
-- **Development aids:** `--no_camera` and `--snapshot_path`.
+- **Marker tracking** (`include/my_marker.hpp`, `src/my_marker.cpp`). Finds the marker with OpenCV's ArUco detector, solves for the camera pose, smooths it, and builds the projection from the camera's field of view so the village lines up with the webcam feed. When the marker is seen nearly head-on, where two tilts fit equally well, it keeps the one nearer the previous pose so the village doesn't flip. The scene owns the tracker; `main.cpp` just passes it the webcam frame.
+- **Development aids:** `--no_camera`, `--snapshot_path` and `--camera_image_path`.
 
 ### Still to do
 
 3. **Glow and night tint.** Render `*_glow` meshes unlit and bright; darken and cool the webcam feed so they read as lit.
-4. **ArUco pose tracking.** Detect the marker, solve for the camera pose, smooth it, and build the projection matrix from the real camera's intrinsics (needs a one-off calibration or an estimate from the field of view). Replaces the tilt-and-spin view.
+4. **Marker tracking follow-ups.** Try it on the live webcam and tune `camera_fov_deg`; calibrate the camera properly if the estimate isn't good enough; consider a multi-marker board.
 5. **Motion.**
    - Train: follow the loop, with the engine and each cart steering separately round the curves (they are separate objects in the model) and the wheels turning.
    - Sleigh: Santa in the sleigh behind a team of reindeer on a banked loop with some bobbing, reusing the Spitfire orbit maths. They are parked by the chapel for now.
@@ -127,8 +143,9 @@ To regenerate after editing the script (also re-renders the previews in `media/c
 
 ## Open questions
 
-- The marker is a single one on A4: an 8x8 grid of squares, labelled ID 30 (being reprinted, the first print is scratched). That is most likely a 6x6-bit ArUco marker plus its one-square border, so `DICT_6X6_*`; confirm by detection in step 4. Still needed: the printed side length of the black square, measured in mm.
-- How big should the village be relative to the marker? The ground disc is 60 m across, so a village 60 cm wide on the table is 1:100.
+- The marker is a single one on A4: an 8x8 grid of squares, labelled ID 30, 201.5 mm across the black square (being reprinted, the first print is scratched). The config assumes it is from `DICT_6X6_250`; this still needs confirming on the live webcam. If the terminal never prints "found marker 30", the dictionary is the first thing to check.
+- The webcam's field of view is an estimate (55 degrees across the 640 x 480 frame). Is it close enough, or is a proper calibration needed?
+- How big should the village be relative to the marker? It is 1:100 for now: the 60 m ground disc is 60 cm wide on the table, three times the width of the marker.
 - A single marker is lost as soon as a hand or the edge of the frame covers part of it. Worth printing a small board of several markers later?
 - Is the skate park staying, or should the rink be the only activity area?
 
@@ -138,4 +155,5 @@ To regenerate after editing the script (also re-renders the previews in `media/c
   - macOS port: Apple Vision hand tracking, AVFoundation webcam, Retina fix (branch `macos-port`).
   - Chose the WillowBoxArt pack for characters, sleigh and train; added it locally and credited it.
   - Wrote `tools/blender/generate_village.py` and generated the first set of 16 village assets with preview renders.
+  - Step 4: ArUco marker tracking. The village sits on the printed marker (`anchor: marker` in `config/christmas.yaml`); `anchor: hand` keeps the old view. Added `--camera_image_path`.
   - Steps 1 and 2: loader fixes, `Scene` classes, `scene` setting, `config/christmas.yaml` with the village layout and the train loop, village shader. Ground disc enlarged to 60 m with a level ring for the track.

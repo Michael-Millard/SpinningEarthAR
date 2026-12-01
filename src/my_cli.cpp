@@ -48,6 +48,12 @@ CLIOptions parseCli(int argc, char** argv) {
             }
         } else if (isFlag(a, "--no_camera", "--no-camera")) {
             opts.noCamera = true;
+        } else if (isFlag(a, "--camera_image_path", "--camera_image")) {
+            if (i + 1 < args.size()) {
+                opts.cameraImagePath = args[++i];
+            } else {
+                std::cerr << "Missing value for --camera_image_path\n";
+            }
         } else if (isFlag(a, "--snapshot_path", "--snapshot")) {
             if (i + 1 < args.size()) {
                 opts.snapshotPath = args[++i];
@@ -337,6 +343,7 @@ void printHelp(const char* prog) {
         << "  --scene <earth|christmas>              Scene to draw over the webcam feed (default: earth)\n"
         << "  --christmas_config_path <string>          Christmas scene layout file (default: config/christmas.yaml)\n"
         << "  --no_camera                               Run without a webcam: plain background, no hand tracking\n"
+        << "  --camera_image_path <string>              Use a still image in place of the webcam (no hand tracking)\n"
         << "  --snapshot_path <string>                  Save one frame to this image file, then exit\n"
         << "  --snapshot_after <float>                  Seconds to wait before the snapshot (default: 1.0)\n"
         << "  --webcam_name <string>                    Name of the webcam (default: Webcam)\n"

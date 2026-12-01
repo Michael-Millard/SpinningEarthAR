@@ -23,6 +23,7 @@
 #include <glm/gtc/type_ptr.hpp>
 #include <opencv2/videoio.hpp>
 #include <opencv2/imgcodecs.hpp>
+#include <opencv2/imgproc.hpp>
 
 // Callback function declarations
 void frameBufferSizeCallback(GLFWwindow* window, int width, int height);
@@ -171,7 +172,15 @@ int main(int argc, char** argv) {
     std::unique_ptr<HandTracker> handTracker;
     cv::Mat currentFrame;
     std::string errMsg;
-    if (!options.noCamera) {
+    cv::Mat stillFrame;     // --camera_image_path: stands in for the webcam
+    if (!options.cameraImagePath.empty()) {
+        cv::Mat image = cv::imread(options.cameraImagePath, cv::IMREAD_COLOR);
+        if (image.empty()) {
+            std::cerr << "Could not read --camera_image_path " << options.cameraImagePath << std::endl;
+            return -1;
+        }
+        cv::resize(image, stillFrame, cv::Size(videoWidth, videoHeight), 0, 0, cv::INTER_AREA);
+    } else if (!options.noCamera) {
         webcam = std::make_unique<MyWebcam>(options.webcamName, options.deviceName, videoWidth, videoHeight, options.fps);
         if (webcam->readFrame(currentFrame, errMsg) != 0) {
             std::cerr << "Warning: " << errMsg << " (continuing; will retry each frame)" << std::endl;
@@ -216,7 +225,10 @@ int main(int argc, char** argv) {
         std::vector<HandResult> hands;
         if (webcam && webcam->readFrame(currentFrame, errMsg) == 0) {
             hands = handTracker->infer(currentFrame);
+        } else if (!stillFrame.empty()) {
+            currentFrame = stillFrame;
         }
+        frame.cameraFrame = currentFrame.empty() ? nullptr : &currentFrame;
 
         // Update webcam texture
         bgQuad.updateTexture(currentFrame);

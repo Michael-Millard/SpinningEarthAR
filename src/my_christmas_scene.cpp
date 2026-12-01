@@ -59,6 +59,13 @@ ChristmasScene::ChristmasScene(const CLIOptions& options) {
     skyColor_ = vec3Or(config, "sky_color", skyColor_);
     groundColor_ = vec3Or(config, "ground_color", groundColor_);
 
+    const std::string anchor = valueOr(config, "anchor", std::string("hand"));
+    if (anchor == "marker") {
+        setupMarker(config["marker"]);
+    } else if (anchor != "hand") {
+        std::cout << "Christmas scene: unknown anchor '" << anchor << "' (expected 'marker' or 'hand'); using hand" << std::endl;
+    }
+
     if (config["models"]) {
         for (const auto& entry : config["models"]) {
             modelPaths_[entry.first.as<std::string>()] = entry.second.as<std::string>();
@@ -75,6 +82,40 @@ ChristmasScene::ChristmasScene(const CLIOptions& options) {
     }
     std::cout << "Christmas scene: " << instances_.size() << " objects placed, "
               << models_.size() << " model files loaded." << std::endl;
+}
+
+void ChristmasScene::setupMarker(const YAML::Node& marker) {
+    if (!MarkerTracker::available()) {
+        std::cout << "Christmas scene: this build has no marker tracking (needs OpenCV 4.7 or newer); "
+                  << "the village will follow the hand instead." << std::endl;
+        return;
+    }
+    MarkerSettings settings;
+    float villageScale = 0.01f;
+    float rotDeg = 0.0f;
+    glm::vec2 centre(0.0f);
+    if (marker) {
+        settings.dictionary = valueOr(marker, "dictionary", settings.dictionary);
+        settings.id = valueOr(marker, "id", settings.id);
+        settings.sideMetres = valueOr(marker, "side_mm", settings.sideMetres * 1000.0f) / 1000.0f;
+        settings.cameraFovDeg = valueOr(marker, "camera_fov_deg", settings.cameraFovDeg);
+        settings.smoothingSeconds = valueOr(marker, "smoothing_seconds", settings.smoothingSeconds);
+        settings.holdSeconds = valueOr(marker, "hold_seconds", settings.holdSeconds);
+        villageScale = valueOr(marker, "village_scale", villageScale);
+        rotDeg = valueOr(marker, "rot_deg", rotDeg);
+        centre = vec2Or(marker, "centre", centre);
+    }
+    markerTracker_ = std::make_unique<MarkerTracker>(settings);
+
+    // Marker space has z coming up out of the page and y towards the top of the marker, so
+    // stand the village's up axis (y) on z; village north then points to the marker's top.
+    villageToMarker_ = glm::rotate(glm::mat4(1.0f), glm::radians(90.0f), glm::vec3(1.0f, 0.0f, 0.0f))
+        * rotateY(rotDeg)
+        * glm::scale(glm::mat4(1.0f), glm::vec3(villageScale / kCmPerMetre))
+        * glm::translate(glm::mat4(1.0f), -mapToVillage(centre.x, centre.y));
+
+    std::cout << "Christmas scene: anchored to ArUco marker " << settings.id << " (" << settings.dictionary
+              << ", " << settings.sideMetres * 1000.0f << " mm), village at 1:" << 1.0f / villageScale << std::endl;
 }
 
 Model* ChristmasScene::getModel(const std::string& name) {
@@ -207,20 +248,35 @@ void ChristmasScene::buildTrack(const YAML::Node& track) {
 }
 
 void ChristmasScene::render(const FrameContext& frame) {
-    spinDeg_ = std::fmod(spinDeg_ + spinDegPerSec_ * frame.deltaTime, 360.0f);
+    glm::mat4 view = frame.view;
+    glm::mat4 projection = frame.projection;
+    glm::mat4 villageToWorld;
 
-    // Village space (cm) -> world: scale down, spin, tip towards the camera, move to the anchor
-    const glm::mat4 villageToWorld = glm::translate(glm::mat4(1.0f), frame.anchorPos)
-        * glm::rotate(glm::mat4(1.0f), glm::radians(tiltDeg_), glm::vec3(1.0f, 0.0f, 0.0f))
-        * rotateY(spinDeg_)
-        * glm::scale(glm::mat4(1.0f), glm::vec3(unitsPerMetre_ / kCmPerMetre));
+    if (markerTracker_ && frame.cameraFrame) {
+        // On the marker: the world is marker space, seen through the real camera's lens.
+        // Nothing is drawn while the marker is out of view.
+        if (!markerTracker_->update(*frame.cameraFrame, frame.deltaTime)) {
+            return;
+        }
+        view = markerTracker_->view();
+        projection = markerTracker_->projection(0.02f, 50.0f);
+        villageToWorld = villageToMarker_;
+    } else {
+        // Following the hand (or no webcam): scale down, spin, tip towards the camera,
+        // move to the anchor
+        spinDeg_ = std::fmod(spinDeg_ + spinDegPerSec_ * frame.deltaTime, 360.0f);
+        villageToWorld = glm::translate(glm::mat4(1.0f), frame.anchorPos)
+            * glm::rotate(glm::mat4(1.0f), glm::radians(tiltDeg_), glm::vec3(1.0f, 0.0f, 0.0f))
+            * rotateY(spinDeg_)
+            * glm::scale(glm::mat4(1.0f), glm::vec3(unitsPerMetre_ / kCmPerMetre));
+    }
 
     // Directions don't care about the translation or the (uniform) scale
     const glm::mat3 villageRotation(villageToWorld);
 
     shader_->use();
-    shader_->setMat4("view", frame.view);
-    shader_->setMat4("projection", frame.projection);
+    shader_->setMat4("view", view);
+    shader_->setMat4("projection", projection);
     shader_->setVec3("lightDir", glm::normalize(villageRotation * lightDirection_));
     shader_->setVec3("upDir", glm::normalize(villageRotation * kUp));
     shader_->setVec3("lightColor", lightColor_);
