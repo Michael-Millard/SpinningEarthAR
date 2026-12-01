@@ -6,6 +6,15 @@
 #include <yaml-cpp/yaml.h>
 
 struct CLIOptions {
+    // Which scene to draw over the webcam feed: "earth" or "christmas"
+    std::string scene{"earth"};
+    std::string christmasConfigPath{"config/christmas.yaml"};
+
+    // Development aids
+    bool noCamera{false};               // Run without a webcam (plain background, no hand tracking)
+    std::string snapshotPath{};         // If set, save one frame to this image file and exit
+    float snapshotAfter{1.0f};          // Seconds to wait before taking the snapshot
+
     // Screen params
     unsigned int screenWidth{640};
     unsigned int screenHeight{480};
@@ -57,6 +66,10 @@ struct CLIOptions {
     // Load defaults from config.yaml
     void loadDefaults() {
         YAML::Node config = YAML::LoadFile(configPath);
+
+        // Scene selection
+        if (config["scene"]) scene = config["scene"].as<std::string>();
+        if (config["christmas_config_path"]) christmasConfigPath = config["christmas_config_path"].as<std::string>();
 
         // Screen params
         if (config["screen_width"]) screenWidth = config["screen_width"].as<unsigned int>();
@@ -115,6 +128,11 @@ struct CLIOptions {
 
 // Parse command line arguments. Supports:
 //   -h, --help
+//   --scene <earth|christmas>
+//   --christmas_config_path <string>
+//   --no_camera
+//   --snapshot_path <string>
+//   --snapshot_after <float>
 //   --screen_width <int>
 //   --screen_height <int>
 //   --webcam_name <string>

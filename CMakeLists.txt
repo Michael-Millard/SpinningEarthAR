@@ -65,6 +65,8 @@ target_sources(MillSpinningGlobe PRIVATE
     src/my_webcam.cpp
     src/my_cli.cpp
     src/my_bg_quad.cpp
+    src/my_earth_scene.cpp
+    src/my_christmas_scene.cpp
 )
 
 # Hand tracking backend

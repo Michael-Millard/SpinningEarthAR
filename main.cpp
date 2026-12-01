@@ -8,8 +8,12 @@
 #include <my_hands.hpp>
 #include <my_cli.hpp>
 #include <my_bg_quad.hpp>
+#include <my_scene.hpp>
+#include <my_earth_scene.hpp>
+#include <my_christmas_scene.hpp>
 
 #include <iostream>
+#include <memory>
 #include <random>
 #define _USE_MATH_DEFINES
 #include <math.h>
@@ -18,6 +22,7 @@
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/type_ptr.hpp>
 #include <opencv2/videoio.hpp>
+#include <opencv2/imgcodecs.hpp>
 
 // Callback function declarations
 void frameBufferSizeCallback(GLFWwindow* window, int width, int height);
@@ -139,13 +144,17 @@ int main(int argc, char** argv) {
         return -1;
     }
 
-    // Shaders (Background shader handled inside class)
-    Shader earthShader(options.earthVertexShaderPath.c_str(), options.earthFragmentShaderPath.c_str());
-
-    // Models
-    Model earthModel(options.earthModelPath, "Earth");
-    Model moonModel(options.moonModelPath, "Moon");
-    Model spitfireModel(options.spitfireModelPath, "Spitfire");
+    // Scene to draw over the webcam feed
+    std::unique_ptr<Scene> scene;
+    if (options.scene == "earth") {
+        scene = std::make_unique<EarthScene>(options);
+    } else if (options.scene == "christmas") {
+        scene = std::make_unique<ChristmasScene>(options);
+    } else {
+        std::cerr << "Unknown scene '" << options.scene << "' (expected 'earth' or 'christmas')" << std::endl;
+        return -1;
+    }
+    std::cout << "Scene: " << scene->name() << std::endl;
 
     // Virtual camera
     Camera camera;
@@ -156,26 +165,27 @@ int main(int argc, char** argv) {
     camera.setFixedHeightCamera(false, options.initPosition.y);
     camera.setZoomEnabled(false);
 
-    // Webcam (For device name, run: $ v4l2-ctl --list-devices)
-    MyWebcam webcam(options.webcamName, options.deviceName, videoWidth, videoHeight, options.fps);
-    cv::Mat currentFrame(cv::Size(videoWidth, videoHeight), CV_8UC3);
+    // Webcam (For device name, run: $ v4l2-ctl --list-devices) and hand tracker.
+    // Both are skipped with --no_camera, which leaves the scene on a plain background.
+    std::unique_ptr<MyWebcam> webcam;
+    std::unique_ptr<HandTracker> handTracker;
+    cv::Mat currentFrame;
     std::string errMsg;
-    int initRead = webcam.readFrame(currentFrame, errMsg);
-    if (initRead != 0) {
-        std::cerr << "Warning: " << errMsg << " (continuing; will retry each frame)" << std::endl;
-        currentFrame.release();
-    }
+    if (!options.noCamera) {
+        webcam = std::make_unique<MyWebcam>(options.webcamName, options.deviceName, videoWidth, videoHeight, options.fps);
+        if (webcam->readFrame(currentFrame, errMsg) != 0) {
+            std::cerr << "Warning: " << errMsg << " (continuing; will retry each frame)" << std::endl;
+            currentFrame.release();
+        }
 
-    // Hand tracker setup 
-    HandTracker handTracker;
-    std::string handErr;
-    bool handsReady = handTracker.load(options.onnxModelPath, options.onnxInputSize, options.applySmoothing, handErr);
-    if (!handsReady) {
-        std::cerr << "HandTracker load failed: " << handErr << std::endl;
-        return -1;
-    } else {
+        handTracker = std::make_unique<HandTracker>();
+        std::string handErr;
+        if (!handTracker->load(options.onnxModelPath, options.onnxInputSize, options.applySmoothing, handErr)) {
+            std::cerr << "HandTracker load failed: " << handErr << std::endl;
+            return -1;
+        }
         // Prefer GPU if available; else fall back to default
-        handTracker.preferGpu();
+        handTracker->preferGpu();
     }
 
     // Background Quad
@@ -183,36 +193,29 @@ int main(int argc, char** argv) {
     bgQuad.initialize();
 
     // Render loop
-    float yRot = 0.0f;
-    float deltaTime = 0.0f;
-    float prevFrame = 0.0f;
-    float elapsedTime = 0.0f;
-    glm::vec3 earthPos = glm::vec3(0.0f);
+    FrameContext frame;
+    float prevFrame = static_cast<float>(glfwGetTime());
+    const float startTime = prevFrame;
     cv::Point2i prevPalmPos(videoWidth / 2, videoHeight / 2);
     while (!glfwWindowShouldClose(window))
     {
-        // Clear screen colour and buffers
-        glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
+        // Clear screen colour and buffers (the clear colour only shows with --no_camera)
+        glClearColor(0.05f, 0.07f, 0.13f, 1.0f);
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
         // Per-frame time logic
         float currentTime = static_cast<float>(glfwGetTime());
-        deltaTime = currentTime - prevFrame;
-        elapsedTime += deltaTime;
+        frame.deltaTime = currentTime - prevFrame;
+        frame.elapsedTime += frame.deltaTime;
         prevFrame = currentTime;
-
-        // Rotate the model slowly about the y-axis
-        yRot += 20.0f * deltaTime;
-        yRot = fmodf(yRot, 360.0f);
 
         // Process user input
         processUserInput(window);
 
-        // Update webcam texture (and optionally overlay hands) at most ~30 fps
+        // Grab a webcam frame and run the hand tracker on it
         std::vector<HandResult> hands;
-        if (webcam.readFrame(currentFrame, errMsg) == 0) {
-            // Run hand tracker on the fresh frame
-            hands = handTracker.infer(currentFrame);
+        if (webcam && webcam->readFrame(currentFrame, errMsg) == 0) {
+            hands = handTracker->infer(currentFrame);
         }
 
         // Update webcam texture
@@ -221,166 +224,54 @@ int main(int argc, char** argv) {
         // Render background quad
         bgQuad.render();
 
-        // Setup uniforms in shaders
-        glm::mat4 model = glm::identity<glm::mat4>();
-        glm::mat4 view = camera.getViewMatrix();
-        glm::mat4 projection = glm::perspective(glm::radians(camera.zoom_),
-            static_cast<float>(screenWidth) / static_cast<float>(screenHeight), 
+        // Virtual camera matrices
+        frame.view = camera.getViewMatrix();
+        frame.projection = glm::perspective(glm::radians(camera.zoom_),
+            static_cast<float>(screenWidth) / static_cast<float>(screenHeight),
             0.1f, 1000.0f);
+        frame.viewPos = camera.position_;
 
-        // Updated logic to use the center of the detected hand ROI
+        // Move the scene's anchor to the detected palm
         if (!hands.empty()) {
             // Only do one hand for now: highest confidence score
             HandResult bestHand = hands[0];
             for (const auto& hr : hands) {
-                if (hr.score > bestHand.score) { 
+                if (hr.score > bestHand.score) {
                     bestHand = hr;
                 }
             }
-            
+
             // Check if plausible match (nearby to previous palm, starting in centre of frame)
             cv::Point2i handPalmPos(cvRound(bestHand.palm.x), cvRound(bestHand.palm.y));
             float distToPrevPalm = cv::norm(handPalmPos - prevPalmPos);
             if (distToPrevPalm < 100.0f) {
-                // Use bounding box center of best hand as palm point
                 if (handPalmPos.x >= 0 && handPalmPos.y >= 0 && handPalmPos.x < currentFrame.cols && handPalmPos.y < currentFrame.rows) {
                     glm::vec2 palmVideoPx(bestHand.palm.x, bestHand.palm.y);
                     glm::ivec2 winSize(screenWidth, screenHeight);
                     // The webcam frame is stretched over the whole framebuffer: scale video px to framebuffer px
                     glm::vec2 palmWinPx(palmVideoPx.x * winSize.x / static_cast<float>(currentFrame.cols),
                                         palmVideoPx.y * winSize.y / static_cast<float>(currentFrame.rows));
-                    earthPos = screenToWorldOnPlane(view, projection, winSize.x, winSize.y, palmWinPx, options.initPosition.z);
+                    frame.anchorPos = screenToWorldOnPlane(frame.view, frame.projection, winSize.x, winSize.y, palmWinPx, options.initPosition.z);
                 }
                 prevPalmPos = handPalmPos;
             }
-        } 
-
-        // Slightly scale down to keep fully within the frame
-        model = glm::scale(model, glm::vec3(options.earthScale));
-        model = glm::rotate(model, glm::radians(yRot), glm::vec3(0.0f, 1.0f, 0.0f));
-        model = glm::translate(glm::mat4(1.0f), earthPos) * model;
-
-        // Set shader uniforms
-        earthShader.use();
-        earthShader.setMat4("model", model);
-        earthShader.setMat4("view", view);
-        earthShader.setMat4("projection", projection);
-
-        // Lighting uniforms for current shader (world space)
-        earthShader.setVec3("lightPos", glm::vec3(5.0f, 0.0f, 5.0f)); 
-        earthShader.setVec3("viewPos", camera.position_);
-        earthShader.setFloat("shininess", 32.0f);
-        earthModel.draw(earthShader);
-
-        // Earth transform without scale: translation to earthPos and Earth rotation
-        glm::mat4 earthTR = glm::translate(glm::mat4(1.0f), earthPos) *
-                            glm::rotate(glm::mat4(1.0f), glm::radians(yRot), glm::vec3(0.0f, 1.0f, 0.0f));
-
-        // Orbit in Earth's local XZ plane (equator)
-        float theta = glm::radians(elapsedTime * options.spitfireOrbitSpeedDeg);
-        glm::vec3 orbitPos = glm::vec3(
-            options.spitfireOrbitRadius * cosf(theta),
-            0.0f,
-            options.spitfireOrbitRadius * sinf(theta)
-        );
-
-        // Tangent direction along the orbit (forward direction) in Earth-local frame
-        glm::vec3 forward = glm::normalize(glm::vec3(-sinf(theta), 0.0f, cosf(theta)));
-        glm::vec3 up(0.0f, 1.0f, 0.0f); // Earth's up
-        glm::vec3 right = glm::normalize(glm::cross(forward, up));
-
-        // Recompute up to ensure orthonormal basis
-        up = glm::normalize(glm::cross(right, forward));
-
-        // Columns are the basis vectors (Earth-local): right, up, forward
-        glm::mat4 basis(1.0f);
-        basis[0] = glm::vec4(right, 0.0f);
-        basis[1] = glm::vec4(up, 0.0f);
-        basis[2] = glm::vec4(forward, 0.0f);
-
-        // Compose spitfire relative to Earth: Earth TR -> orbit translate -> orientation -> local roll -> scale
-        glm::mat4 planeModel = earthTR
-            * glm::translate(glm::mat4(1.0f), orbitPos)
-            * basis
-            * glm::rotate(glm::mat4(1.0f), glm::radians(-45.0f), glm::vec3(0.0f, 0.0f, 1.0f))
-            * glm::scale(glm::mat4(1.0f), glm::vec3(options.spitfireScale));
-        earthShader.setMat4("model", planeModel);
-
-        // Apply per-mesh transform to spin propeller meshes
-        float propAngle = (2.0f * M_PI) * options.propellerRps * elapsedTime; // radians
-        spitfireModel.drawWithTransforms(earthShader, [&](const std::string& meshName) -> glm::mat4 {
-            std::string lower = meshName;
-            for (char& c : lower) c = static_cast<char>(::tolower(c));
-            if (lower.find("prop") != std::string::npos) {
-                return glm::rotate(glm::mat4(1.0f), propAngle, options.propellerAxis);
-            }
-            return glm::mat4(1.0f);
-        }); 
-
-        // Render four Spitfires spaced 90 degrees apart
-        for (int i = 0; i < 4; ++i) {
-            float angleOffset = glm::radians(90.0f * i);
-            float adjustedTheta = theta + angleOffset;
-
-            glm::vec3 adjustedOrbitPos = glm::vec3(
-                options.spitfireOrbitRadius * cosf(adjustedTheta),
-                0.0f,
-                options.spitfireOrbitRadius * sinf(adjustedTheta)
-            );
-
-            glm::vec3 adjustedForward = glm::normalize(glm::vec3(-sinf(adjustedTheta), 0.0f, cosf(adjustedTheta)));
-            glm::vec3 adjustedRight = glm::normalize(glm::cross(adjustedForward, up));
-            glm::vec3 adjustedUp = glm::normalize(glm::cross(adjustedRight, adjustedForward));
-
-            glm::mat4 adjustedBasis(1.0f);
-            adjustedBasis[0] = glm::vec4(adjustedRight, 0.0f);
-            adjustedBasis[1] = glm::vec4(adjustedUp, 0.0f);
-            adjustedBasis[2] = glm::vec4(adjustedForward, 0.0f);
-
-            glm::mat4 adjustedPlaneModel = earthTR
-                * glm::translate(glm::mat4(1.0f), adjustedOrbitPos)
-                * adjustedBasis
-                * glm::rotate(glm::mat4(1.0f), glm::radians(-45.0f), glm::vec3(0.0f, 0.0f, 1.0f))
-                * glm::scale(glm::mat4(1.0f), glm::vec3(options.spitfireScale));
-
-            earthShader.setMat4("model", adjustedPlaneModel);
-
-            spitfireModel.drawWithTransforms(earthShader, [&](const std::string& meshName) -> glm::mat4 {
-                std::string lower = meshName;
-                for (char& c : lower) c = static_cast<char>(::tolower(c));
-                if (lower.find("prop") != std::string::npos) {
-                    return glm::rotate(glm::mat4(1.0f), propAngle, options.propellerAxis);
-                }
-                return glm::mat4(1.0f);
-            });
         }
 
-        // Moon orbit parameters
-        float moonTheta = glm::radians(elapsedTime * options.moonOrbitSpeedDeg);
-        glm::vec3 moonOrbitPos = glm::vec3(
-            options.moonOrbitRadius * cosf(moonTheta),
-            0.0f,
-            options.moonOrbitRadius * sinf(moonTheta)
-        );
+        scene->render(frame);
 
-        // Compute moon orientation to always face Earth
-        glm::vec3 moonForward = glm::normalize(-moonOrbitPos); // Point towards Earth
-        glm::vec3 moonRight = glm::normalize(glm::cross(glm::vec3(0.0f, 1.0f, 0.0f), moonForward));
-        glm::vec3 moonUp = glm::normalize(glm::cross(moonForward, moonRight));
-
-        glm::mat4 moonBasis(1.0f);
-        moonBasis[0] = glm::vec4(moonRight, 0.0f);
-        moonBasis[1] = glm::vec4(moonUp, 0.0f);
-        moonBasis[2] = glm::vec4(moonForward, 0.0f);
-
-        glm::mat4 moonModelMatrix = earthTR
-            * glm::translate(glm::mat4(1.0f), moonOrbitPos)
-            * moonBasis
-            * glm::scale(glm::mat4(1.0f), glm::vec3(options.moonScale));
-
-        // Ensure the moon model uses its own texture
-        earthShader.setMat4("model", moonModelMatrix);
-        moonModel.draw(earthShader);
+        // Development aid: save one frame to disk and quit
+        if (!options.snapshotPath.empty() && currentTime - startTime >= options.snapshotAfter) {
+            cv::Mat pixels(screenHeight, screenWidth, CV_8UC3);
+            glPixelStorei(GL_PACK_ALIGNMENT, 1);
+            glReadPixels(0, 0, screenWidth, screenHeight, GL_BGR, GL_UNSIGNED_BYTE, pixels.data);
+            cv::flip(pixels, pixels, 0);    // OpenGL rows run bottom-to-top
+            if (cv::imwrite(options.snapshotPath, pixels)) {
+                std::cout << "Saved snapshot to " << options.snapshotPath << std::endl;
+            } else {
+                std::cerr << "Could not write snapshot to " << options.snapshotPath << std::endl;
+            }
+            glfwSetWindowShouldClose(window, true);
+        }
 
         // Swap buffers and poll events
         glfwSwapBuffers(window);

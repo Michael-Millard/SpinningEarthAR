@@ -79,6 +79,11 @@ Run the application with the following options:
 The defaults in config.yaml are pretty good. You shouldn't need to modify parameters much, just paths.
 
 #### Available Options:
+- `--scene <earth|christmas>`: Scene to draw over the webcam feed (default: earth). See [CHRISTMAS.md](CHRISTMAS.md) for the Christmas village.
+- `--christmas_config_path <string>`: Christmas scene layout file (default: config/christmas.yaml).
+- `--no_camera`: Run without a webcam: plain background, no hand tracking.
+- `--snapshot_path <string>`: Save one frame to this image file, then exit.
+- `--snapshot_after <float>`: Seconds to wait before the snapshot (default: 1.0).
 - `--webcam_name <string>`: Name of the webcam (default: Webcam).
 - `--device_name <string>`: Device name (default: /dev/video0).
 - `--screen_width <int>`: Screen width (default: 640).
