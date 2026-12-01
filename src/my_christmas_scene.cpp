@@ -130,6 +130,7 @@ ChristmasScene::ChristmasScene(const CLIOptions& options) {
     if (config["layout"]) buildLayout(config["layout"]);
     if (config["track"]) buildTrack(config["track"]);
     if (config["sleigh"]) setupSleigh(config["sleigh"]);
+    if (config["skaters"]) setupSkaters(config["skaters"]);
     if (config["lamp_light"]) setupLampLight(config["lamp_light"]);
     if (config["tree_lights"]) setupTreeLights(config["tree_lights"]);
     if (config["big_tree"]) setupBigTree(config["big_tree"]);
@@ -707,6 +708,80 @@ void ChristmasScene::buildSleighLights(const glm::mat4& villageToWorld, const gl
     }
 }
 
+void ChristmasScene::setupSkaters(const YAML::Node& skaters) {
+    skateCentre_ = vec2Or(skaters, "centre", skateCentre_);
+    skateInner_ = valueOr(skaters, "inner_radius", skateInner_);
+    skateOuter_ = valueOr(skaters, "outer_radius", skateOuter_);
+    skateStartDeg_ = valueOr(skaters, "start_deg", skateStartDeg_);
+    skateEndDeg_ = valueOr(skaters, "end_deg", skateEndDeg_);
+    skateHeight_ = valueOr(skaters, "height", skateHeight_);
+    skateSwayDeg_ = valueOr(skaters, "sway_deg", skateSwayDeg_);
+    skateStride_ = std::max(0.1f, valueOr(skaters, "stride", skateStride_));
+    if (!skaters["list"]) return;
+    for (const auto& item : skaters["list"]) {
+        Model* model = getModel(item["model"].as<std::string>());
+        if (!model) continue;
+        const float index = static_cast<float>(skaters_.size());
+        skaters_.push_back({model, valueOr(item, "speed", 3.0f), valueOr(item, "lane", 0.0f),
+            valueOr(item, "start", 0.0f), valueOr(item, "scale", 1.0f), 0.31f * index});
+    }
+}
+
+// Where a skater is at a given time
+glm::mat4 ChristmasScene::skaterToVillage(const Skater& skater, float time) const {
+    const float kPi = 3.14159265359f;
+    const float mid = (skateInner_ + skateOuter_) * 0.5f;
+    const float half = (skateOuter_ - skateInner_) * 0.5f;
+    const float a0 = glm::radians(skateStartDeg_);
+    const float a1 = glm::radians(skateEndDeg_);
+
+    // The loop's centre line, in four pieces
+    const float outerLength = skateOuter_ * (a1 - a0);
+    const float turnLength = kPi * half;
+    const float innerLength = skateInner_ * (a1 - a0);
+    const float total = outerLength + innerLength + 2.0f * turnLength;
+    float s = std::fmod(skater.start * total + skater.speed * time, total);
+    if (s < 0.0f) s += total;
+
+    // Point on the centre line, direction of travel, and the direction away from the
+    // inside of the loop (which is where a positive lane offset goes)
+    glm::vec2 point, travel, outside;
+    auto radial = [](float a) { return glm::vec2(std::cos(a), std::sin(a)); };
+    auto tangent = [](float a) { return glm::vec2(-std::sin(a), std::cos(a)); };
+    if (s < outerLength) {
+        const float a = a0 + s / skateOuter_;
+        point = radial(a) * skateOuter_;
+        travel = tangent(a);
+        outside = radial(a);
+    } else if (s < outerLength + turnLength) {
+        const float b = (s - outerLength) / half;
+        outside = radial(a1) * std::cos(b) + tangent(a1) * std::sin(b);
+        point = radial(a1) * mid + outside * half;
+        travel = -radial(a1) * std::sin(b) + tangent(a1) * std::cos(b);
+    } else if (s < outerLength + turnLength + innerLength) {
+        const float a = a1 - (s - outerLength - turnLength) / skateInner_;
+        point = radial(a) * skateInner_;
+        travel = -tangent(a);
+        outside = -radial(a);
+    } else {
+        const float b = (s - outerLength - turnLength - innerLength) / half;
+        outside = -radial(a0) * std::cos(b) - tangent(a0) * std::sin(b);
+        point = radial(a0) * mid + outside * half;
+        travel = radial(a0) * std::sin(b) - tangent(a0) * std::cos(b);
+    }
+
+    // Skating sways from one foot to the other: lean, and drift a little to that side
+    const float sway = std::sin(2.0f * kPi * (time / skateStride_ + skater.phase));
+    const glm::vec2 at = skateCentre_ + point + outside * (skater.lane + 0.25f * sway);
+
+    // Models face +Z; map north is -Z in village space
+    const float yaw = glm::degrees(std::atan2(travel.x, -travel.y));
+    return glm::translate(glm::mat4(1.0f), mapToVillage(at.x, at.y, skateHeight_))
+        * rotateY(yaw)
+        * glm::rotate(glm::mat4(1.0f), glm::radians(skateSwayDeg_ * sway), glm::vec3(0.0f, 0.0f, 1.0f))
+        * glm::scale(glm::mat4(1.0f), glm::vec3(skater.scale));
+}
+
 // Where a flyer (the sleigh, Santa or a reindeer) is at a given time
 glm::mat4 ChristmasScene::flyerToVillage(const Flyer& flyer, float time) const {
     const float kTwoPi = 6.28318530718f;
@@ -808,6 +883,14 @@ void ChristmasScene::updateMotion(float time) {
         }
     }
 
+    // --- Skaters ---
+    for (const Skater& skater : skaters_) {
+        const glm::mat4 toVillage = skaterToVillage(skater, time);
+        for (Mesh& mesh : skater.model->meshes()) {
+            moving_.push_back({&mesh, toVillage, glm::mat4(1.0f)});
+        }
+    }
+
     // --- Big tree: glowing star, blinking bulbs ---
     const int colorCount = std::max(1, static_cast<int>(lightColors_.size()));
     for (size_t t = 0; t < bigTreeTransforms_.size(); ++t) {
@@ -857,6 +940,21 @@ void ChristmasScene::setupAtmosphere(const YAML::Node& config) {
         }
     }
 
+    // --- Shooting star ---
+    if (config["shooting_star"]) {
+        const YAML::Node& star = config["shooting_star"];
+        starEvery_ = valueOr(star, "every", 10.0f);
+        starDuration_ = std::max(0.1f, valueOr(star, "duration", starDuration_));
+        starHeight_ = vec2Or(star, "height", starHeight_);
+        starRadius_ = valueOr(star, "radius", starRadius_);
+        starTravel_ = valueOr(star, "travel", starTravel_);
+        starSlopeDeg_ = vec2Or(star, "slope_deg", starSlopeDeg_);
+        starTail_ = valueOr(star, "tail", starTail_);
+        starSize_ = valueOr(star, "size", starSize_);
+        starColor_ = vec3Or(star, "color", starColor_);
+        starBrightness_ = valueOr(star, "brightness", starBrightness_);
+    }
+
     // --- Particles (snow and smoke) ---
     const YAML::Node snow = config["snow"];
     const int flakes = snow ? valueOr(snow, "count", 1400) : 0;
@@ -890,7 +988,7 @@ void ChristmasScene::setupAtmosphere(const YAML::Node& config) {
             snowflakes_.push_back(flake);
         }
     }
-    if (!snowflakes_.empty() || smokeEnabled_ || !litTrees_.empty() || sleighLights_ || trailCount_ > 0 || trainLights_) {
+    if (!snowflakes_.empty() || smokeEnabled_ || !litTrees_.empty() || sleighLights_ || trailCount_ > 0 || trainLights_ || starEvery_ > 0.0f) {
         particleShader_ = std::make_unique<Shader>("shaders/particle.vs", "shaders/particle.fs");
         glGenVertexArrays(1, &particleVao_);
         glGenBuffers(1, &particleVbo_);
@@ -963,6 +1061,48 @@ void ChristmasScene::addParticleTo(std::vector<ParticleVertex>& out, const glm::
     };
     for (int index : {0, 1, 2, 0, 2, 3}) {
         out.push_back(corners[index]);
+    }
+}
+
+// One shooting star per `starEvery_` seconds, the first after one full wait. Where it
+// starts, which way it goes and how steeply it falls are picked afresh for each one.
+void ChristmasScene::buildShootingStar(const glm::mat4& villageToWorld, const glm::vec3& right,
+                                       const glm::vec3& up, float time) {
+    if (starEvery_ <= 0.0f) return;
+    const unsigned int number = static_cast<unsigned int>(time / starEvery_);
+    const float age = time - static_cast<float>(number) * starEvery_;
+    // The tail needs a moment to finish crossing after the head has gone
+    const float tailTime = starDuration_ * starTail_ / std::max(starTravel_, 0.01f);
+    if (number == 0 || age > starDuration_ + tailTime) return;
+
+    const float kTwoPi = 6.28318530718f;
+    const float worldPerMetre = glm::length(glm::vec3(villageToWorld[0])) * kCmPerMetre;
+
+    // Start somewhere over the village; head off in any compass direction, falling as it goes
+    const float startAngle = kTwoPi * hash01(number, 11u);
+    const float startRadius = starRadius_ * std::sqrt(hash01(number, 12u));
+    const glm::vec3 start(startRadius * std::cos(startAngle),
+                          glm::mix(starHeight_.x, starHeight_.y, hash01(number, 13u)),
+                          startRadius * std::sin(startAngle));
+    const float heading = kTwoPi * hash01(number, 14u);
+    const float slope = glm::radians(glm::mix(starSlopeDeg_.x, starSlopeDeg_.y, hash01(number, 15u)));
+    const glm::vec3 direction(std::cos(heading) * std::cos(slope), -std::sin(slope), std::sin(heading) * std::cos(slope));
+
+    // The head, then the tail behind it: smaller and fainter the further back
+    const int kPieces = 36;
+    for (int i = 0; i < kPieces; ++i) {
+        const float back = static_cast<float>(i) / (kPieces - 1);   // 0 at the head, 1 at the tip of the tail
+        const float travelled = starTravel_ * age / starDuration_ - starTail_ * back;
+        if (travelled < 0.0f || travelled > starTravel_) continue;  // not out yet, or already burnt out
+        const float along = travelled / starTravel_;
+        // Flares up quickly, burns out towards the end of its path
+        const float glow = glm::smoothstep(0.0f, 0.12f, along) * (1.0f - glm::smoothstep(0.7f, 1.0f, along));
+        const float alpha = glow * (1.0f - back) * (1.0f - back);
+        if (alpha < 0.01f) continue;
+        const glm::vec3 village = (start + direction * travelled) * kCmPerMetre;
+        const glm::vec3 color = glm::mix(glm::vec3(1.0f), starColor_, glm::smoothstep(0.0f, 0.15f, back)) * starBrightness_;
+        addParticleTo(lightVertices_, glm::vec3(villageToWorld * glm::vec4(village, 1.0f)),
+            starSize_ * (1.0f - 0.8f * back) * worldPerMetre, glm::vec4(color, alpha), right, up);
     }
 }
 
@@ -1258,7 +1398,7 @@ void ChristmasScene::buildTreeLights(const glm::mat4& villageToWorld, const glm:
 void ChristmasScene::drawAtmosphere(const glm::mat4& view, const glm::mat4& projection,
                                     const glm::mat4& villageToWorld, float time) {
     const bool haveParticles = particleShader_
-        && (!snowflakes_.empty() || smokeEnabled_ || !litTrees_.empty() || sleighLights_ || trailCount_ > 0 || trainLights_);
+        && (!snowflakes_.empty() || smokeEnabled_ || !litTrees_.empty() || sleighLights_ || trailCount_ > 0 || trainLights_ || starEvery_ > 0.0f);
     lastView_ = view;
     lastProjection_ = projection;
     if (!auroraShader_ && !haveParticles) return;
@@ -1316,6 +1456,7 @@ void ChristmasScene::drawAtmosphere(const glm::mat4& view, const glm::mat4& proj
         buildSleighLights(villageToWorld, right, up, glm::vec3(cameraToWorld[3]), time);
         buildSleighTrail(villageToWorld, right, up, time);
         buildTrainLights(villageToWorld, right, up, time);
+        buildShootingStar(villageToWorld, right, up, time);
         flushParticles(0.02f);      // the ropes: hard-edged strips
         drawParticles(lightVertices_, 0.5f);
 

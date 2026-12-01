@@ -29,7 +29,7 @@ This project uses third-party assets and resources. Below is a list of acknowled
    - License: WillowBoxArt Christmas Pack License (the `LICENSE.txt` shipped with the pack). Free for personal and commercial use with credit to "WillowBoxArt". The Sketchfab listing is published as [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
    - Notes: Christmas assets by WillowBoxArt. The pack's license does not allow redistributing the asset files, so they are **not** included in this repository. Download the free FBX pack from one of the links above and extract it to `3d_models/christmas/willowboxart/` (that folder is gitignored). No changes were made to the models or the texture.
 
-5. **Christmas village models** (houses, chapel, pine trees, lamp post, market stall, ice rink, skate park, fence, bench, snow)
+5. **Christmas village models** (houses, chapel, pine trees, lamp post, market stall, ice rink, skaters, ice fisherman, villagers, fence, bench, snow)
    - Creator: Michael Millard, generated with [Blender](https://www.blender.org/) by `tools/blender/generate_village.py`
    - License: Same as this project (MIT).
    - Notes: Original models, in `3d_models/christmas/village/` with the shared texture `textures/christmas/village_palette.png`. The single-texture gradient-atlas approach follows the convention used by the WillowBoxArt pack so the two sets sit together; no WillowBoxArt geometry or texture data is used.

@@ -38,7 +38,7 @@ Set `anchor: hand` to go back to the village following your palm.
 
 A festive village that sits on a printed ArUco marker board on the table, seen through the webcam:
 
-- A snowy village: houses, a chapel, market stalls, an ice rink, a skate park, lamp posts and pine trees.
+- A snowy village: houses, a chapel, market stalls, lamp posts, pine trees, and a broad ice rink curving round the front with skaters on it and a man fishing through a hole in the ice.
 - Santa's sleigh, pulled by reindeer, circling in the sky above it.
 - A toy train running on a track loop around the village.
 - A translucent aurora dancing overhead, the moon from the Earth scene, and falling snow.
@@ -58,6 +58,8 @@ A festive village that sits on a printed ArUco marker board on the table, seen t
 | Centrepiece | The pack's decorated tree in the middle of the plaza, scaled up to about 12 m | Wanted nice and big |
 | Train | Scaled up 8x and circling the whole village on a loop built from the modular track kit (a rounded octagon: 8 long straights and 8 wide 45-degree curves) | Looks better than stretching the pack's small ready-made oval |
 | Train smoke | Smoke from the engine's chimney, done with the other atmosphere effects | Needs the transparent pass |
+| Activity area | One big ice rink across the front; no skate park | The user preferred a larger rink with skaters to the skate park |
+| People | Generated in Blender (simple figures: coat, bobble hat, scarf), not from the pack | The pack has no ordinary people; one script keeps them in the village's style |
 | Layout | Data, not code: `config/christmas.yaml` | Tweak positions without rebuilding |
 
 ## Assets
@@ -85,8 +87,10 @@ Lives in `3d_models/christmas/willowboxart/`, which is gitignored: the pack's `L
 | `house_bakery` | 5,400 | Shopfront window, striped awning |
 | `chapel` | 5,300 | Bell tower and spire |
 | `market_stall` | 1,900 | Striped canopy, goods, lantern |
-| `ice_rink` | 3,500 | Ringed with posts and fairy lights |
-| `skate_park` | 1,900 | Two quarter pipes, fun box, grind rail |
+| `ice_rink` | 5,000 | A broad arc across the front of the village, modelled round the village centre (place it at `[0, 0]`); snow bank, lantern posts and fairy lights along its outer edge |
+| `skater_red`, `_blue`, `_green` | 990 each | A skater mid-glide in a bobble hat and scarf; three colourways |
+| `villager_red`, `_blue`, `_teal`, `_mustard`, `_green` | about 1,000 each | People standing and watching: arms down, waving, or holding a mug |
+| `ice_fisher` | 2,070 | A man on a ball of snow with a rod, plus his hole in the ice, bucket and catch |
 | `fence`, `bench` | about 1,250 each | |
 | `snow_pile_a`, `snow_pile_b` | 760 each | |
 | `snow_ground` | 5,200 | 60 m disc with a cobbled plaza in the middle and a level ring for the train track |
@@ -140,6 +144,9 @@ To regenerate after editing the script (also re-renders the previews in `media/c
 - **Train lights.** Coloured bulbs along both sides of the engine and both carts (placed on the bodywork by ray casts, blinking with the tree patterns), a warm headlamp on the engine's front with a glow thrown ahead, and extra warm light on the train. Settings are under `track: train: lights:`.
 - **Lamp light.** Every lamp post in the layout is now a real light: the village shader takes up to 32 lamp positions and adds warm light that fades smoothly to nothing at a set reach, so the plaza and anything beside a lamp is lit, not just the lantern glowing. Reach, strength and colour are under `lamp_light:` in the config.
 - **Presents on the outskirts.** Five piles of gifts outside the track, in the gaps between the outer pines, each with a snowman and a lamp post beside it.
+- **Rink and skaters.** The skate park is gone and the rink is now a 7 m wide arc of ice across the front of the village (from 232 to 338 degrees round the centre). Five skaters, two of them child-sized, circle a loop on it at their own speeds and in their own lanes, swaying from foot to foot. The fisherman sits at the west end, clear of the loop. Three lamp posts on the plaza side light the ice. Settings are under `skaters:` in the config; the rink's shape is `RINK_*` in the Blender script, and the two have to agree.
+- **Shooting star.** Every 10 seconds (the first one 10 seconds in) a bright streak crosses the sky: a white head with a light blue tail that shrinks and fades behind it. Each one starts somewhere new above the village, heads in a new compass direction and falls at a new angle between 18 and 40 degrees. It gets the bloom halo. Settings are under `shooting_star:` in the config.
+- **Onlookers.** Seventeen standing villagers: eight along the outside of the rink watching the skaters, three on the plaza side of it, and six in the plaza by the big tree and the market stalls. Some are child-sized. They are plain layout entries, so they can be moved or added to by hand. All the figures (skaters, fisherman, villagers) have eyes so it's clear which way they face.
 - **Video recording** (`include/my_recorder.hpp`, `src/my_recorder.cpp`), for both scenes. The `r` key toggles it; frames are read back from the window and written as H.264 at the webcam's frame rate, repeating or skipping frames so the video plays at real speed.
 - **Development aids:** `--no_camera`, `--snapshot_path`, `--camera_image_path` and `--record_on_start`.
 
@@ -153,10 +160,12 @@ To regenerate after editing the script (also re-renders the previews in `media/c
 - Sleigh follows the palm instead of flying a fixed loop, or switches between the two.
 - The train slows for a station stop, or whistles as it passes the chapel.
 - A faint green tint on snow and rooftops that pulses with the aurora.
-- Stars in the sky, and snow that settles or swirls when the sleigh passes.
+- Fixed stars in the sky, and snow that settles or swirls when the sleigh passes.
 - Warm light spilling from the windows onto the snow outside them (lamp posts do this now; windows only glow).
 - Soft blob shadows under objects (cheap) instead of real shadow rendering.
-- Chimney smoke puffs, a skater on the rink, carol singers by the tree.
+- Chimney smoke puffs, carol singers by the tree.
+- Skaters that steer round each other (they pass through one another if their lanes cross), a figure skater spinning in the middle, the pack's elf or gingerbread man on skates.
+- The fisherman pulling a fish out now and then.
 - Gifts dropping from the sleigh as it passes over houses.
 - More generated assets: a bridge, a well, a gazebo for the plaza, a "North Pole" signpost.
 
@@ -168,11 +177,13 @@ To regenerate after editing the script (also re-renders the previews in `media/c
 - How big should the village be relative to the marker? It is 1:100 for now: the 60 m ground disc is 60 cm wide on the table, three times the width of the marker.
 - A single marker is lost as soon as a hand or the edge of the frame covers part of it. Worth printing a small board of several markers later?
 - The aurora hangs on the north side, so it is behind the village only when the camera looks from the south (the bottom edge of the marker). Should it ring the whole village instead?
-- Is the skate park staying, or should the rink be the only activity area?
 
 ## Changelog
 
 - **2026-12-01**
+  - A shooting star every 10 seconds.
+  - Villagers watching the skaters and standing in the plaza.
+  - Replaced the skate park and the small oval rink with a broad arc of ice across the front. Added skaters circling it and a man fishing through a hole in the ice at its west end. The townhouse moved a little north to make room.
   - macOS port: Apple Vision hand tracking, AVFoundation webcam, Retina fix (branch `macos-port`).
   - Chose the WillowBoxArt pack for characters, sleigh and train; added it locally and credited it.
   - Wrote `tools/blender/generate_village.py` and generated the first set of 16 village assets with preview renders.

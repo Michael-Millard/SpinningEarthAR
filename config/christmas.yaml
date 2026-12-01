@@ -87,10 +87,12 @@ layout:
   # Buildings, facing the plaza
   - {model: chapel,          at: [1, 14],       rot: 0}
   - {model: house_cottage,   at: [-12, 5.5],    rot: 65}
-  - {model: house_townhouse, at: [-12.5, -4.5], rot: 110}
+  - {model: house_townhouse, at: [-13.0, -3.3], rot: 110}
   - {model: house_bakery,    at: [12, 7],       rot: -60}
-  - {model: ice_rink,        at: [10.4, -8.1],  rot: 52}
-  - {model: skate_park,      at: [-3.0, -13.2], rot: -13}
+  # The rink is modelled round the village centre: a broad arc of ice across the front
+  - {model: ice_rink,        at: [0, 0]}
+  # The fisherman at its west end; his hole in the ice is in front of him
+  - {model: ice_fisher,      at: [-9.92, -8.63], rot: 50, scale: 1.3, height: 0.06}
   - {model: market_stall,    at: [-5.6, -1.6],  rot: 106}
   - {model: market_stall,    at: [5.8, 0.9],    rot: -81}
 
@@ -101,7 +103,10 @@ layout:
   - {model: lamp_post, at: [4.1, -4.1]}
   - {model: lamp_post, at: [-7.5, 9.5]}
   - {model: lamp_post, at: [8, 10.5]}
-  - {model: lamp_post, at: [1.5, -9]}
+  # Along the plaza side of the rink, to light the ice
+  - {model: lamp_post, at: [1.5, -8.5]}
+  - {model: lamp_post, at: [-3.6, -7.8]}
+  - {model: lamp_post, at: [6.4, -5.8]}
   - {model: lamp_post, at: [13.5, 1.5]}
   - {model: lamp_post, at: [-16.5, 1]}
 
@@ -119,7 +124,6 @@ layout:
   - {model: snow_pile_a, at: [8.2, 3.2],   rot: 60}
   - {model: snow_pile_b, at: [-8.2, -2.2], rot: 30}
   - {model: snow_pile_b, at: [4.5, 10.5],  rot: 100}
-  - {model: snow_pile_a, at: [-10.5, -9.5], rot: 200}
 
   # Pines inside the track loop
   - {model: pine_tree_tall,   at: [-7, 14.5]}
@@ -128,11 +132,11 @@ layout:
   - {model: pine_tree_tall,   at: [17.3, 0.8],   rot: 10}
   - {model: pine_tree_medium, at: [-15, 10.5],   rot: 60}
   - {model: pine_tree_medium, at: [-3, 17],      rot: 20}
-  - {model: pine_tree_small,  at: [3.6, -17.2],  rot: 50}
+  - {model: pine_tree_small,  at: [16.6, -6.6],  rot: 50}
   - {model: pine_tree_small,  at: [-13, -11.5],  rot: 50}
   - {model: pine_tree_small,  at: [-9.5, 0.8]}
   - {model: pine_tree_small,  at: [7.8, 5.8],    rot: 50}
-  - {model: pine_tree_small,  at: [-7.8, -6.6]}
+  - {model: pine_tree_small,  at: [-8.6, -5.2]}
   - {model: pine_tree_small,  at: [13.5, 12],    rot: 20}
 
   # Pines outside the loop, so the train passes behind and in front of trees
@@ -207,6 +211,27 @@ layout:
   - {model: snowman, at: [27.0, -6.1], rot: -91, scale: 1.5}
   - {model: lamp_post, at: [28.0, -1.5], rot: -93}
 
+  # People watching the skaters from outside the rink (their backs to the track)...
+  - {model: villager_red, at: [-7.0, -16.5], rot: 157, scale: 1.60}
+  - {model: villager_teal, at: [-6.0, -16.9], rot: 160, scale: 1.60}
+  - {model: villager_blue, at: [-0.6, -17.9], rot: 178, scale: 1.60}
+  - {model: villager_mustard, at: [0.3, -17.9], rot: -179, scale: 1.10}
+  - {model: villager_green, at: [5.5, -17.0], rot: -162, scale: 1.60}
+  - {model: villager_mustard, at: [10.5, -14.5], rot: -144, scale: 1.60}
+  - {model: villager_red, at: [11.4, -13.8], rot: -140, scale: 1.15}
+  - {model: villager_teal, at: [14.7, -10.3], rot: -125, scale: 1.60}
+  # ...and from the plaza side
+  - {model: villager_green, at: [-1.9, -8.4], rot: -13, scale: 1.60}
+  - {model: villager_blue, at: [-1.3, -8.5], rot: -9, scale: 1.15}
+  - {model: villager_red, at: [0.2, -8.6], rot: 1, scale: 1.60}
+  # People in the plaza admiring the big tree
+  - {model: villager_teal, at: [2.6, -5.9], rot: -156, scale: 1.60}
+  - {model: villager_blue, at: [3.6, -5.6], rot: -147, scale: 1.60}
+  - {model: villager_red, at: [3.1, -6.7], rot: -155, scale: 1.10}
+  - {model: villager_mustard, at: [-5.5, 1.3], rot: 77, scale: 1.60}
+  - {model: villager_green, at: [5.3, -1.0], rot: -101, scale: 1.60}
+  - {model: villager_teal, at: [-5.0, 2.5], rot: 63, scale: 1.15}
+
 # --- Atmosphere -------------------------------------------------------------
 # Distances are in village metres. Remove a block (or set its count/strength to 0) to
 # switch that effect off.
@@ -218,6 +243,20 @@ moon:
   rot: 200.0           # which face of the moon is towards the south
   brightness: 0.6      # it also gets the halo, which brightens it further
   spin_deg_per_sec: 0.0
+
+# A shooting star crosses the sky every `every` seconds, starting somewhere new and
+# heading in a new direction each time, always falling. Remove the block to switch it off.
+shooting_star:
+  every: 10.0            # seconds between stars
+  duration: 1.1          # seconds each one takes to cross
+  height: [24.0, 34.0]   # it starts somewhere between these heights
+  radius: 26.0           # and within this distance of the village centre
+  travel: 26.0           # metres it covers
+  slope_deg: [18.0, 40.0]    # how steeply it falls: somewhere between these angles below level
+  tail: 9.0              # metres
+  size: 0.9              # metres across at the head
+  color: [0.60, 0.85, 1.0]
+  brightness: 1.8
 
 snow:
   count: 1400
@@ -280,6 +319,29 @@ big_tree:
   star_pulse: 0.15       # how much the star's glow swells and fades; 0 holds it steady
   lights: "Lights"       # part of the model that is split into separate bulbs
   brightness: 1.5        # of a bulb that is on
+
+# --- Skaters ----------------------------------------------------------------
+# Skaters circle a loop on the rink: east along the outer arc, round a half-circle turn,
+# back west along the inner arc, and round again. The loop has to stay on the ice, which
+# is the arc from 232 to 338 degrees between 9.5 and 16.5 m from the centre (see
+# RINK_* in tools/blender/generate_village.py), and clear of the fisherman at its west end.
+skaters:
+  centre: [0, 0]
+  inner_radius: 11.0     # metres from the centre: the inner and outer arcs of the loop
+  outer_radius: 15.0
+  start_deg: 252.0       # where the arcs begin and end (0 is east, 270 is south)
+  end_deg: 326.0
+  height: 0.06           # top of the ice
+  sway_deg: 7.0          # lean from foot to foot
+  stride: 1.4            # seconds per sway
+  # speed in metres per second; lane in metres outside (+) or inside (-) the loop's
+  # centre line; start is how far round the loop (0 to 1) the skater begins
+  list:
+    - {model: skater_red,   speed: 3.4, lane: 0.0,  start: 0.00, scale: 1.6}
+    - {model: skater_blue,  speed: 2.6, lane: 0.9,  start: 0.22, scale: 1.6}
+    - {model: skater_green, speed: 4.2, lane: -0.8, start: 0.45, scale: 1.6}
+    - {model: skater_blue,  speed: 3.0, lane: -0.4, start: 0.63, scale: 1.1}
+    - {model: skater_red,   speed: 2.2, lane: 0.6,  start: 0.82, scale: 1.2}
 
 # --- Sleigh -----------------------------------------------------------------
 # Santa's sleigh and its reindeer fly a banked circle above the village, anticlockwise

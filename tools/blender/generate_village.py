@@ -87,6 +87,10 @@ PALETTE = {
     "glow_green":   (rgb("39e75f"), rgb("39e75f")),
     "glow_blue":    (rgb("4aa8ff"), rgb("4aa8ff")),
     "glow_gold":    (rgb("ffc933"), rgb("ffc933")),
+    # People and the fishing hole
+    "skin":         (rgb("e2ad86"), rgb("f7d2b0")),
+    "coat_blue":    (rgb("1f3f8a"), rgb("4474d6")),
+    "water":        (rgb("06121f"), rgb("123049")),
 }
 PALETTE_INDEX = {name: i for i, name in enumerate(PALETTE)}
 assert len(PALETTE) <= PALETTE_COLS * PALETTE_ROWS
@@ -291,6 +295,55 @@ class Asset:
         bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 4])
         m = Matrix.Translation(Vector(loc)) @ rotation_matrix(rot)
         bmesh.ops.transform(bm, matrix=m, verts=bm.verts)
+        self.add(bm, color, **kw)
+
+    def limb(self, start, end, radius, color, radius_end=None, segments=10, **kw):
+        """A (possibly tapering) rod between two points: arms, legs, a fishing rod."""
+        start, end = Vector(start), Vector(end)
+        axis = end - start
+        bm = bmesh.new()
+        bmesh.ops.create_cone(bm, cap_ends=True, cap_tris=False, segments=segments, radius1=radius,
+                              radius2=radius if radius_end is None else radius_end, depth=axis.length)
+        m = (Matrix.Translation(start) @ axis.to_track_quat("Z", "Y").to_matrix().to_4x4()
+             @ Matrix.Translation((0, 0, axis.length / 2)))
+        bmesh.ops.transform(bm, matrix=m, verts=bm.verts)
+        self.add(bm, color, **kw)
+
+    def prism(self, outline_xy, z_min, z_max, color, **kw):
+        """A flat slab with the given (x, y) outline (anticlockwise seen from above)."""
+        bm = bmesh.new()
+        bottom = [bm.verts.new((x, y, z_min)) for x, y in outline_xy]
+        top = [bm.verts.new((x, y, z_max)) for x, y in outline_xy]
+        bm.faces.new(top)
+        bm.faces.new(list(reversed(bottom)))
+        n = len(outline_xy)
+        for i in range(n):
+            j = (i + 1) % n
+            bm.faces.new((bottom[i], bottom[j], top[j], top[i]))
+        bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 4])
+        self.add(bm, color, **kw)
+
+    def ridge(self, outline_xy, z, width, height, color, segments=8, **kw):
+        """A rounded bank following a closed (x, y) outline, sitting on height z."""
+        bm = bmesh.new()
+        n = len(outline_xy)
+        rings = []
+        for i in range(n):
+            here = Vector((*outline_xy[i], 0.0))
+            before = Vector((*outline_xy[i - 1], 0.0))
+            after = Vector((*outline_xy[(i + 1) % n], 0.0))
+            tangent = (after - before).normalized()
+            across = Vector((tangent.y, -tangent.x, 0.0))
+            ring = []
+            for j in range(segments):
+                b = 2 * math.pi * j / segments
+                ring.append(bm.verts.new(here + across * (width * math.cos(b))
+                                         + Vector((0, 0, z + height * math.sin(b)))))
+            rings.append(ring)
+        for i in range(n):
+            for j in range(segments):
+                i2, j2 = (i + 1) % n, (j + 1) % segments
+                bm.faces.new((rings[i][j], rings[i2][j], rings[i2][j2], rings[i][j2]))
         self.add(bm, color, **kw)
 
     # -- output -------------------------------------------------------------
@@ -630,70 +683,165 @@ def make_chapel():
     return a
 
 
+# The rink is a broad arc of ice curving round the front (south side) of the village.
+# It is modelled around the village centre, so it is placed at [0, 0] with no rotation.
+# Angles are map angles: 0 is east, 90 north, 270 south. The skaters' loop in
+# config/christmas.yaml is laid out inside these numbers.
+RINK_INNER, RINK_OUTER = 9.5, 16.5
+RINK_START_DEG, RINK_END_DEG = 232.0, 338.0
+
+
+def rink_outline(grow=0.0, step_deg=2.0):
+    """The rink's outline, anticlockwise: outer edge, rounded east end, inner edge, rounded west end."""
+    mid = (RINK_INNER + RINK_OUTER) / 2
+    half = (RINK_OUTER - RINK_INNER) / 2 + grow
+    points = []
+    steps = int(round((RINK_END_DEG - RINK_START_DEG) / step_deg))
+    for i in range(steps + 1):
+        a = math.radians(RINK_START_DEG + (RINK_END_DEG - RINK_START_DEG) * i / steps)
+        points.append(((mid + half) * math.cos(a), (mid + half) * math.sin(a)))
+    for end_deg, sign in ((RINK_END_DEG, 1.0), (RINK_START_DEG, -1.0)):
+        a = math.radians(end_deg)
+        radial = Vector((math.cos(a), math.sin(a)))
+        along = Vector((-math.sin(a), math.cos(a))) * sign
+        centre = radial * mid
+        # Half circle from the edge just drawn round to the other edge
+        for k in range(1, 12):
+            b = math.pi * k / 12
+            p = centre + radial * (sign * half * math.cos(b)) + along * (half * math.sin(b))
+            points.append((p.x, p.y))
+        if sign > 0:
+            for i in range(steps + 1):
+                a2 = math.radians(RINK_END_DEG - (RINK_END_DEG - RINK_START_DEG) * i / steps)
+                points.append(((mid - half) * math.cos(a2), (mid - half) * math.sin(a2)))
+    return points
+
+
 def make_ice_rink():
     a = Asset("ice_rink")
-    rx, ry = 7.0, 4.6
-    a.cylinder(1.0, 0.06, (0, 0, 0), "ice", segments=56, scale=(rx, ry, 1), gradient=False)
+    a.prism(rink_outline(), 0.0, 0.06, "ice", gradient=False)
     # Snow bank around the ice
-    a.torus(1.0, 0.085, (0, 0, 0.02), "snow", major_segments=56, minor_segments=8,
-            scale=(rx + 0.25, ry + 0.25, 3.2))
-    # Lamp-lit posts with fairy lights strung between them
+    a.ridge(rink_outline(grow=0.2, step_deg=3.0), 0.02, 0.26, 0.27, "snow")
+    # Lantern posts along the outer edge with fairy lights strung between them
     posts = []
-    for i in range(8):
-        ang = 2 * math.pi * (i + 0.5) / 8
-        p = Vector(((rx + 0.55) * math.cos(ang), (ry + 0.55) * math.sin(ang), 0))
+    count = 10
+    for i in range(count):
+        ang = math.radians(RINK_START_DEG + (RINK_END_DEG - RINK_START_DEG) * i / (count - 1))
+        p = Vector(((RINK_OUTER + 0.6) * math.cos(ang), (RINK_OUTER + 0.6) * math.sin(ang), 0))
         posts.append(p)
         a.cylinder(0.06, 2.4, p, "wood_dark", segments=8)
         a.sphere(0.1, p + Vector((0, 0, 2.45)), "glow_warm", subdivisions=1, glow=True)
         a.mound(0.4, 0.4, 0.14, p, seed=i * 1.7, segments=10, rings=4)
-    for i, p in enumerate(posts):
-        q = posts[(i + 1) % len(posts)]
-        fairy_lights(a, p + Vector((0, 0, 2.3)), q + Vector((0, 0, 2.3)), 9, sag=0.45, radius=0.06)
+    for p, q in zip(posts, posts[1:]):
+        fairy_lights(a, p + Vector((0, 0, 2.3)), q + Vector((0, 0, 2.3)), 10, sag=0.45, radius=0.06)
     return a
 
 
-def make_skate_park():
-    a = Asset("skate_park")
-    length, width = 14.0, 8.0
-    a.box((length, width, 0.5), (0, 0, -0.38), "concrete", bevel=0.04)
+def make_skater(name, coat, hat, scarf, legs="roof_slate"):
+    """A skater mid-glide: weight on one leg, the other trailing, arms out for balance.
+    Faces -Y, standing on the blade under the origin."""
+    a = Asset(name)
+    # Standing leg and its skate
+    a.limb((0.1, -0.03, 0.14), (0.1, 0.0, 0.84), 0.075, legs, radius_end=0.095)
+    a.box((0.11, 0.27, 0.13), (0.1, -0.07, 0.03), "trim_white", bevel=0.02)
+    a.box((0.022, 0.31, 0.035), (0.1, -0.07, 0.0), "iron")
+    # Trailing leg, lifted behind
+    a.limb((-0.12, 0.52, 0.42), (-0.1, 0.02, 0.84), 0.07, legs, radius_end=0.095)
+    a.box((0.11, 0.27, 0.13), (-0.12, 0.62, 0.36), "trim_white", rot=(-38, 0, 0), bevel=0.02)
+    a.box((0.022, 0.31, 0.035), (-0.12, 0.64, 0.325), "iron", rot=(-38, 0, 0))
+    # Coat: leaning into the glide, flaring a little at the hem
+    a.limb((0.0, 0.03, 0.74), (0.0, -0.13, 1.4), 0.25, coat, radius_end=0.17, segments=14)
+    # Arms out to the sides, mittens on the ends
+    for sx, hand in ((1, (0.5, -0.28, 1.08)), (-1, (-0.47, 0.12, 1.14))):
+        shoulder = (sx * 0.19, -0.11, 1.33)
+        a.limb(shoulder, hand, 0.07, coat, radius_end=0.055)
+        a.sphere(0.07, hand, scarf, subdivisions=1)
+    # Head, bobble hat, scarf with a tail streaming behind
+    head = Vector((0.0, -0.16, 1.58))
+    a.sphere(0.16, head, "skin", subdivisions=2)
+    for sx in (-1, 1):  # eyes, so it's clear which way they're looking
+        a.sphere(0.024, head + Vector((sx * 0.06, -0.147, 0.0)), "iron", subdivisions=1)
+    a.sphere(0.175, head + Vector((0, 0.01, 0.06)), hat, subdivisions=2, flat_base=True, scale=(1, 1, 0.95))
+    a.torus(0.165, 0.035, head + Vector((0, 0.01, 0.075)), "trim_white", major_segments=14, minor_segments=6)
+    a.sphere(0.06, head + Vector((0, 0.01, 0.25)), "trim_white", subdivisions=1)
+    a.torus(0.13, 0.055, (0.0, -0.13, 1.42), scarf, major_segments=12, minor_segments=6)
+    a.limb((0.06, -0.02, 1.42), (0.12, 0.42, 1.36), 0.05, scarf, radius_end=0.035, segments=6)
+    return a
 
-    # Quarter pipes at both ends
-    radius, deck = 2.0, 1.2
-    arc = [(radius - radius * math.cos(math.radians(d)), radius - radius * math.sin(math.radians(90 - d)))
-           for d in range(0, 81, 8)]
-    # Outline in (x, z): flat start, curved transition, deck, back wall
-    top = arc[-1][1]
-    profile = [(0.0, 0.0)] + arc[1:] + [(arc[-1][0] + deck, top), (arc[-1][0] + deck, 0.0)]
-    for side in (-1, 1):
-        x0 = side * (length / 2 - (arc[-1][0] + deck))
-        outline = [(x0 + (px if side > 0 else -px), 0.12 + pz) for px, pz in profile]
-        if side < 0:
-            outline.reverse()
-        a.extrusion(outline, -width / 2 + 0.5, width / 2 - 0.5, "concrete")
-        lip_x = x0 + side * arc[-1][0]
-        a.cylinder(0.05, width - 1.0, (lip_x, -width / 2 + 0.5, 0.12 + top + 0.01), "iron",
-                   rot=(-90, 0, 0), segments=8)
-        # Snow settled on the deck
-        a.box((deck - 0.15, width - 1.2, 0.12), (lip_x + side * (deck / 2 + 0.05), 0, 0.12 + top),
-              "snow", bevel=0.05, bevel_segments=3)
 
-    # Fun box in the middle: flat top with a ramp each side
-    a.box((2.4, 2.6, 0.55), (0, 0.8, 0.12), "concrete", bevel=0.02)
-    for side in (-1, 1):
-        wedge = [(side * 1.2, 0.12), (side * 3.0, 0.12), (side * 1.2, 0.67)]
-        if side < 0:
-            wedge.reverse()
-        a.extrusion(wedge, -0.5, 2.1, "concrete")
-    a.cylinder(0.035, 2.4, (-1.2, -0.5, 0.69), "iron", rot=(0, 90, 0), segments=8)
+def make_villager(name, coat, hat, scarf, pose="down", legs="roof_slate"):
+    """Someone standing and watching. Faces -Y. Poses: "down" (arms by their sides),
+    "wave" (one arm up), "mug" (both hands round a hot drink)."""
+    a = Asset(name)
+    for sx in (-1, 1):
+        a.limb((sx * 0.1, 0.0, 0.1), (sx * 0.1, 0.0, 0.84), 0.08, legs, radius_end=0.095)
+        a.box((0.12, 0.28, 0.13), (sx * 0.1, -0.04, 0.0), "wood_dark", bevel=0.025)
+    a.limb((0.0, 0.0, 0.72), (0.0, -0.02, 1.4), 0.26, coat, radius_end=0.17, segments=14)
 
-    # Grind rail
-    a.cylinder(0.04, 4.0, (-2.0, -2.4, 0.57), "iron", rot=(0, 90, 0), segments=8)
-    for x in (-1.8, 0.0, 1.8):
-        a.cylinder(0.035, 0.46, (x, -2.4, 0.12), "iron", segments=8)
+    hands = {
+        "down": ((0.31, -0.02, 0.95), (-0.31, -0.02, 0.95)),
+        "wave": ((0.31, -0.02, 0.95), (-0.44, -0.1, 1.74)),
+        "mug": ((0.07, -0.3, 1.16), (-0.07, -0.3, 1.16)),
+    }[pose]
+    for sx, hand in zip((1, -1), hands):
+        a.limb((sx * 0.19, -0.02, 1.33), hand, 0.07, coat, radius_end=0.055)
+        a.sphere(0.07, hand, scarf, subdivisions=1)
+    if pose == "mug":
+        a.cylinder(0.055, 0.11, (0.0, -0.34, 1.13), "trim_white", segments=10)
 
-    # Snow piled into the corners and along the back edge
-    for i, (x, y) in enumerate(((-6.6, 3.7), (6.6, 3.7), (-6.5, -3.7), (6.6, -3.6), (0.5, 3.8))):
-        a.mound(1.3, 1.0, 0.55, (x, y, 0.1), seed=3.1 * (i + 1))
+    head = Vector((0.0, -0.03, 1.58))
+    a.sphere(0.16, head, "skin", subdivisions=2)
+    for sx in (-1, 1):  # eyes, so it's clear which way they're looking
+        a.sphere(0.024, head + Vector((sx * 0.06, -0.147, 0.0)), "iron", subdivisions=1)
+    a.sphere(0.175, head + Vector((0, 0.01, 0.06)), hat, subdivisions=2, flat_base=True, scale=(1, 1, 0.95))
+    a.torus(0.165, 0.035, head + Vector((0, 0.01, 0.075)), "trim_white", major_segments=14, minor_segments=6)
+    a.sphere(0.06, head + Vector((0, 0.01, 0.25)), "trim_white", subdivisions=1)
+    a.torus(0.13, 0.055, (0.0, -0.02, 1.42), scarf, major_segments=12, minor_segments=6)
+    a.limb((0.07, -0.15, 1.42), (0.08, -0.2, 1.08), 0.05, scarf, radius_end=0.04, segments=6)
+    return a
+
+
+def make_ice_fisher():
+    """A man sitting on a ball of snow, fishing through a hole in the ice 1.7 m in front of
+    him. Faces -Y; the origin is on the ice under the snowball."""
+    a = Asset("ice_fisher")
+    a.sphere(0.52, (0, 0.05, 0.4), "snow", subdivisions=3, bumpiness=0.1, seed=4.2, scale=(1.0, 1.0, 0.9))
+    # Legs: thighs out in front, shins down to his boots
+    for sx in (-1, 1):
+        a.limb((sx * 0.11, -0.02, 0.9), (sx * 0.14, -0.5, 0.86), 0.1, "roof_slate", radius_end=0.085)
+        a.limb((sx * 0.14, -0.5, 0.86), (sx * 0.14, -0.56, 0.16), 0.085, "roof_slate", radius_end=0.075)
+        a.box((0.13, 0.3, 0.15), (sx * 0.14, -0.62, 0.0), "wood_dark", bevel=0.03)
+    # Coat, hunched a little over the rod
+    a.limb((0.0, 0.04, 0.84), (0.0, -0.1, 1.42), 0.27, "wall_mustard", radius_end=0.19, segments=14)
+    hands = Vector((0.0, -0.46, 1.04))
+    for sx in (-1, 1):
+        a.limb((sx * 0.2, -0.1, 1.34), hands + Vector((sx * 0.07, 0, 0)), 0.075, "wall_mustard", radius_end=0.06)
+        a.sphere(0.07, hands + Vector((sx * 0.07, 0, 0)), "wood_dark", subdivisions=1)
+    # Head, trapper hat with ear flaps, scarf
+    head = Vector((0.0, -0.15, 1.6))
+    a.sphere(0.16, head, "skin", subdivisions=2)
+    for sx in (-1, 1):  # eyes, so it's clear which way they're looking
+        a.sphere(0.024, head + Vector((sx * 0.06, -0.147, 0.0)), "iron", subdivisions=1)
+    a.sphere(0.18, head + Vector((0, 0.01, 0.06)), "wood", subdivisions=2, flat_base=True)
+    for sx in (-1, 1):
+        a.box((0.05, 0.17, 0.2), head + Vector((sx * 0.165, 0.02, -0.14)), "wood", bevel=0.02)
+    a.box((0.3, 0.05, 0.09), head + Vector((0, -0.165, 0.06)), "trim_white", bevel=0.02)
+    a.torus(0.13, 0.055, (0.0, -0.12, 1.44), "red", major_segments=12, minor_segments=6)
+    # Rod and line down to the hole
+    tip = Vector((0.0, -1.62, 1.72))
+    hole = Vector((0.0, -1.7, 0.0))
+    a.limb(hands + Vector((0, 0.12, -0.06)), tip, 0.022, "wood_dark", radius_end=0.008, segments=6)
+    a.limb(tip, hole + Vector((0, 0, 0.02)), 0.006, "iron", segments=4)
+    a.sphere(0.035, hole + Vector((0, 0, 0.05)), "red", subdivisions=1)     # float
+    # The hole: dark water with a rim of chipped ice and snow
+    a.cylinder(0.4, 0.012, hole + Vector((0, 0, 0.004)), "water", segments=20, gradient=False)
+    a.torus(0.44, 0.06, hole + Vector((0, 0, 0.02)), "snow", major_segments=20, minor_segments=6,
+            scale=(1, 1, 0.8))
+    # Bucket for the catch, and one already landed
+    a.cylinder(0.15, 0.3, (0.72, -0.45, 0.0), "wall_teal", radius_top=0.19, segments=14)
+    a.torus(0.19, 0.015, (0.72, -0.45, 0.3), "iron", major_segments=14, minor_segments=5)
+    a.sphere(0.07, (0.62, -1.0, 0.05), "concrete", subdivisions=1, scale=(2.6, 0.9, 0.7))
+    a.limb((0.8, -1.0, 0.05), (0.9, -1.0, 0.05), 0.012, "concrete", radius_end=0.07, segments=6)
     return a
 
 
@@ -813,7 +961,15 @@ def build_all_assets():
         make_chapel(),
         make_market_stall(),
         make_ice_rink(),
-        make_skate_park(),
+        make_skater("skater_red", coat="red", hat="green", scarf="trim_white"),
+        make_skater("skater_blue", coat="coat_blue", hat="red", scarf="gold"),
+        make_skater("skater_green", coat="green", hat="gold", scarf="red"),
+        make_ice_fisher(),
+        make_villager("villager_red", coat="red", hat="green", scarf="trim_white", pose="down"),
+        make_villager("villager_blue", coat="coat_blue", hat="gold", scarf="red", pose="wave"),
+        make_villager("villager_teal", coat="wall_teal", hat="red", scarf="gold", pose="mug"),
+        make_villager("villager_mustard", coat="wall_mustard", hat="coat_blue", scarf="green", pose="down"),
+        make_villager("villager_green", coat="green", hat="red", scarf="gold", pose="wave"),
         make_fence(),
         make_bench(),
         make_snow_pile("snow_pile_a", (1.6, 1.3, 0.9), seed=5.0),
@@ -939,8 +1095,14 @@ PREVIEW_LAYOUT = {
     "house_townhouse": [(-13, -4, 75)],
     "house_bakery": [(13, 9, -25)],
     "market_stall": [(-5, -1, 20), (5.5, 0.5, -25)],
-    "ice_rink": [(11, -8, 15)],
-    "skate_park": [(-6, -15, 5)],
+    "ice_rink": [(0, 0, 0)],
+    "skater_red": [(-4, -12.5, 80)],
+    "skater_blue": [(3, -13.5, 100)],
+    "skater_green": [(9, -9.5, 130)],
+    "ice_fisher": [(-10.17, -8.42, 50)],
+    "villager_red": [(-2.0, -17.8, 0)],
+    "villager_blue": [(2.5, 5.2, 180)],
+    "villager_teal": [(-0.8, -8.7, 180)],
     "lamp_post": [(-3, 4, 0), (3, 4, 0), (-7, -6, 0), (3.5, -4, 0), (17, -1, 0)],
     "pine_tree_tall": [(-8, 16, 0), (10, 18, 40), (-19, 1, 80), (19, 3, 10)],
     "pine_tree_medium": [(-17, 11, 0), (19, 14, 30), (-16, -11, 60), (4, -19, 0), (20, -10, 0)],
