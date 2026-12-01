@@ -80,6 +80,8 @@ ChristmasScene::~ChristmasScene() {
     glDeleteVertexArrays(1, &fullscreenVao_);
     glDeleteVertexArrays(1, &particleVao_);
     glDeleteBuffers(1, &particleVbo_);
+    glDeleteVertexArrays(1, &globeVao_);
+    glDeleteBuffers(1, &globeVbo_);
     glDeleteVertexArrays(1, &auroraVao_);
     glDeleteBuffers(1, &auroraVbo_);
 }
@@ -131,6 +133,7 @@ ChristmasScene::ChristmasScene(const CLIOptions& options) {
     if (config["track"]) buildTrack(config["track"]);
     if (config["sleigh"]) setupSleigh(config["sleigh"]);
     if (config["skaters"]) setupSkaters(config["skaters"]);
+    if (config["snow_globe"]) setupGlobe(config["snow_globe"]);
     if (config["lamp_light"]) setupLampLight(config["lamp_light"]);
     if (config["tree_lights"]) setupTreeLights(config["tree_lights"]);
     if (config["big_tree"]) setupBigTree(config["big_tree"]);
@@ -1099,7 +1102,9 @@ void ChristmasScene::buildShootingStar(const glm::mat4& villageToWorld, const gl
         const float glow = glm::smoothstep(0.0f, 0.12f, along) * (1.0f - glm::smoothstep(0.7f, 1.0f, along));
         const float alpha = glow * (1.0f - back) * (1.0f - back);
         if (alpha < 0.01f) continue;
-        const glm::vec3 village = (start + direction * travelled) * kCmPerMetre;
+        const glm::vec3 metres = start + direction * travelled;
+        if (!insideGlobe(metres.x, -metres.z, metres.y, 1.0f)) continue;   // it burns out at the glass
+        const glm::vec3 village = metres * kCmPerMetre;
         const glm::vec3 color = glm::mix(glm::vec3(1.0f), starColor_, glm::smoothstep(0.0f, 0.15f, back)) * starBrightness_;
         addParticleTo(lightVertices_, glm::vec3(villageToWorld * glm::vec4(village, 1.0f)),
             starSize_ * (1.0f - 0.8f * back) * worldPerMetre, glm::vec4(color, alpha), right, up);
@@ -1121,6 +1126,103 @@ void ChristmasScene::drawParticles(const std::vector<ParticleVertex>& vertices, 
 void ChristmasScene::flushParticles(float softness) {
     drawParticles(particleVertices_, softness);
     particleVertices_.clear();
+}
+
+// Builds the glass (a sphere cut off at the ground) and adds the base under the village
+void ChristmasScene::setupGlobe(const YAML::Node& globe) {
+    globe_ = valueOr(globe, "enabled", true);
+    if (!globe_) return;
+    const float radius = valueOr(globe, "radius", 37.0f) * kCmPerMetre;
+    const float groundRadius = std::min(valueOr(globe, "ground_radius", 30.6f) * kCmPerMetre, radius);
+    globeTint_ = vec3Or(globe, "tint", globeTint_);
+    globeOpacity_ = valueOr(globe, "opacity", globeOpacity_);
+    globeRim_ = valueOr(globe, "rim", globeRim_);
+    globeHighlight_ = valueOr(globe, "highlight", globeHighlight_);
+
+    // The base hangs below the snow; lift everything so it stands on the table instead
+    globeLift_ = valueOr(globe, "base_height", 0.0f);
+    const std::string baseName = valueOr(globe, "base_model", std::string());
+    if (!baseName.empty()) {
+        if (Model* base = getModel(baseName)) {
+            instances_.push_back({base, glm::mat4(1.0f)});
+        }
+    }
+
+    // The sphere's centre is above the ground by just enough for it to meet the ground
+    // in a circle of groundRadius. Rings run from the top of the sphere down to there.
+    const float centreHeight = std::sqrt(radius * radius - groundRadius * groundRadius);
+    globeRadius_ = radius / kCmPerMetre;
+    globeCentreHeight_ = centreHeight / kCmPerMetre;
+    const float lowest = std::acos(-centreHeight / radius);     // angle from straight up
+    const int kRings = 40;
+    const int kSegments = 96;
+    auto point = [&](int ring, int segment) {
+        const float down = lowest * static_cast<float>(ring) / kRings;
+        const float round = 6.28318530718f * static_cast<float>(segment) / kSegments;
+        return glm::vec3(std::sin(down) * std::cos(round), std::cos(down), std::sin(down) * std::sin(round));
+    };
+    std::vector<glm::vec3> data;    // position, normal, position, normal...
+    auto push = [&](const glm::vec3& outward) {
+        data.push_back(glm::vec3(0.0f, centreHeight, 0.0f) + outward * radius);
+        data.push_back(outward);
+    };
+    for (int ring = 0; ring < kRings; ++ring) {
+        for (int segment = 0; segment < kSegments; ++segment) {
+            const glm::vec3 a = point(ring, segment), b = point(ring + 1, segment);
+            const glm::vec3 c2 = point(ring + 1, segment + 1), d = point(ring, segment + 1);
+            push(a); push(b); push(c2);
+            push(a); push(c2); push(d);
+        }
+    }
+    globeVertexCount_ = static_cast<int>(data.size() / 2);
+    glGenVertexArrays(1, &globeVao_);
+    glGenBuffers(1, &globeVbo_);
+    glBindVertexArray(globeVao_);
+    glBindBuffer(GL_ARRAY_BUFFER, globeVbo_);
+    glBufferData(GL_ARRAY_BUFFER, data.size() * sizeof(glm::vec3), data.data(), GL_STATIC_DRAW);
+    glEnableVertexAttribArray(0);
+    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 2 * sizeof(glm::vec3), (void*)0);
+    glEnableVertexAttribArray(1);
+    glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 2 * sizeof(glm::vec3), (void*)sizeof(glm::vec3));
+    glBindVertexArray(0);
+
+    globeShader_ = std::make_unique<Shader>("shaders/globe.vs", "shaders/globe.fs");
+}
+
+bool ChristmasScene::insideGlobe(float x, float y, float height, float margin) const {
+    if (!globe_) return true;
+    const float reach = globeRadius_ - margin;
+    const float up = height - globeCentreHeight_;
+    return x * x + y * y + up * up < reach * reach;
+}
+
+// The glass goes on last, over everything inside it. It is tested against the village's
+// depth, so the far wall is hidden behind buildings, but writes none of its own.
+void ChristmasScene::drawGlobe(const glm::mat4& view, const glm::mat4& projection, const glm::mat4& villageToWorld) {
+    if (!globe_ || !globeShader_) return;
+    const glm::mat3 rotation(villageToWorld);
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    glDepthMask(GL_FALSE);
+    glDisable(GL_CULL_FACE);    // both the near and the far wall
+    globeShader_->use();
+    globeShader_->setMat4("model", villageToWorld);
+    globeShader_->setMat4("view", view);
+    globeShader_->setMat4("projection", projection);
+    globeShader_->setVec3("cameraPos", glm::vec3(glm::inverse(view)[3]));
+    globeShader_->setVec3("tint", globeTint_);
+    globeShader_->setFloat("opacity", globeOpacity_);
+    globeShader_->setFloat("rim", globeRim_);
+    globeShader_->setFloat("highlight", globeHighlight_);
+    // Two pretend room lights, fixed to the village so the reflections stay put on the glass
+    globeShader_->setVec3("lightA", glm::normalize(rotation * glm::vec3(-0.55f, 0.75f, 0.55f)));
+    globeShader_->setVec3("lightB", glm::normalize(rotation * glm::vec3(0.7f, 0.5f, 0.35f)));
+    glBindVertexArray(globeVao_);
+    glDrawArrays(GL_TRIANGLES, 0, globeVertexCount_);
+    glBindVertexArray(0);
+    glEnable(GL_CULL_FACE);
+    glDepthMask(GL_TRUE);
+    glDisable(GL_BLEND);
 }
 
 // Every placed lamp post becomes a small light at the height of its lantern
@@ -1500,6 +1602,7 @@ void ChristmasScene::drawAtmosphere(const glm::mat4& view, const glm::mat4& proj
             const float height = snowTop_ * (1.0f - fallen);
             const glm::vec2 sway(std::sin(time * 0.9f + flake.phase), std::cos(time * 0.7f + flake.phase * 1.3f));
             const glm::vec2 at = snowCentre_ + flake.at + sway * snowSway_;
+            if (!insideGlobe(at.x, at.y, height)) continue;     // no snow outside the glass
             // Fade in at the top and out just above the ground rather than popping
             const float fade = glm::smoothstep(0.0f, 0.08f, fallen) * (1.0f - glm::smoothstep(0.96f, 1.0f, fallen));
             addParticle(toWorld(mapToVillage(at.x, at.y, height)), flake.size * worldPerMetre,
@@ -1539,6 +1642,11 @@ void ChristmasScene::render(const FrameContext& frame) {
             * glm::scale(glm::mat4(1.0f), glm::vec3(unitsPerMetre_ / kCmPerMetre));
     }
 
+    // In a snow globe the village stands on the globe's base
+    if (globe_ && globeLift_ != 0.0f) {
+        villageToWorld = villageToWorld * glm::translate(glm::mat4(1.0f), glm::vec3(0.0f, globeLift_ * kCmPerMetre, 0.0f));
+    }
+
     // Directions don't care about the translation or the (uniform) scale
     const glm::mat3 villageRotation(villageToWorld);
 
@@ -1567,6 +1675,7 @@ void ChristmasScene::render(const FrameContext& frame) {
         shader_->use();
         renderBloom(villageToWorld);
     }
+    drawGlobe(view, projection, villageToWorld);
 }
 
 // Parts that give off light are separate meshes named "<asset>_glow"

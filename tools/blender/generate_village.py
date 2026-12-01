@@ -949,6 +949,17 @@ def make_snow_ground():
     return a
 
 
+def make_globe_base():
+    """The wooden stand under the snow globe. Unlike the other assets its top, not its bottom,
+    is at the origin: it hangs below the village, which the app lifts to make room."""
+    a = Asset("globe_base")
+    height, top, bottom = 4.0, 31.6, 33.4
+    a.cylinder(bottom, height, (0, 0, -height - 0.2), "wood_dark", radius_top=top, segments=96)
+    a.torus(top + 0.05, 0.4, (0, 0, -0.35), "gold", major_segments=96, minor_segments=8)
+    a.torus(bottom, 0.5, (0, 0, -height + 0.2), "gold", major_segments=96, minor_segments=8)
+    return a
+
+
 def build_all_assets():
     return [
         make_pine_tree("pine_tree_small", height=3.2, radius=1.15, tiers=3, seed=1),
@@ -975,6 +986,7 @@ def build_all_assets():
         make_snow_pile("snow_pile_a", (1.6, 1.3, 0.9), seed=5.0),
         make_snow_pile("snow_pile_b", (2.6, 1.7, 0.7), seed=9.0),
         make_snow_ground(),
+        make_globe_base(),
     ]
 
 
@@ -1090,6 +1102,7 @@ def render_previews(placed):
 # Where each asset goes in the preview scene: (x, y, rotation about Z in degrees)
 PREVIEW_LAYOUT = {
     "snow_ground": [(0, 0, 0)],
+    "globe_base": [(0, 0, 0)],
     "chapel": [(1, 15, 0)],
     "house_cottage": [(-13, 6, 20)],
     "house_townhouse": [(-13, -4, 75)],

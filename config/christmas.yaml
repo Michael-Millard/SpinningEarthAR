@@ -16,7 +16,7 @@ marker:
   id: 30
   side_mm: 201.5             # printed side length of the black square
   camera_fov_deg: 55.0       # horizontal field of view of the webcam frame; an estimate until the camera is calibrated
-  village_scale: 0.01        # table metres per village metre: 0.01 is 1:100, a 60 cm wide village
+  village_scale: 0.01        # table metres per village metre: 0.01 is 1:100, a snow globe about 63 cm wide and 43 cm tall
   rot_deg: 0.0               # turns the village on the marker; at 0, north is the top of the marker
   centre: [0, 0]             # map point that sits on the middle of the marker
   smoothing_seconds: 0.08    # steadies the pose; higher is calmer but lags more, 0 is off
@@ -25,7 +25,7 @@ marker:
 # --- Hand view --------------------------------------------------------------
 # With `anchor: hand` the village follows the hand, tipped towards the camera and
 # slowly spinning.
-units_per_metre: 0.26        # world units per metre of village (overall size on screen)
+units_per_metre: 0.2         # world units per metre of village (overall size on screen)
 tilt_deg: 30.0
 spin_deg_per_sec: 6.0
 spin_start_deg: 0.0
@@ -237,9 +237,9 @@ layout:
 # switch that effect off.
 moon:
   path: "3d_models/moon.obj"
-  at: [-17, 23]        # map position; it hangs in the sky to the north-west
-  height: 27.0
-  diameter: 6.0
+  at: [-12, 16]        # map position; it hangs in the sky to the north-west
+  height: 24.0
+  diameter: 5.0
   rot: 200.0           # which face of the moon is towards the south
   brightness: 0.6      # it also gets the halo, which brightens it further
   spin_deg_per_sec: 0.0
@@ -250,8 +250,8 @@ shooting_star:
   every: 10.0            # seconds between stars
   duration: 1.1          # seconds each one takes to cross
   height: [24.0, 34.0]   # it starts somewhere between these heights
-  radius: 26.0           # and within this distance of the village centre
-  travel: 26.0           # metres it covers
+  radius: 12.0           # and within this distance of the village centre (keeps it inside the globe)
+  travel: 20.0           # metres it covers
   slope_deg: [18.0, 40.0]    # how steeply it falls: somewhere between these angles below level
   tail: 9.0              # metres
   size: 0.9              # metres across at the head
@@ -262,7 +262,7 @@ snow:
   count: 1400
   radius: 31.0         # flakes fall inside this distance of `centre`
   centre: [0, 0]
-  top: 26.0            # where they appear; they fade out as they reach the ground
+  top: 36.0            # where they appear; they fade out as they reach the ground
   fall_speed: 2.2      # metres per second, give or take 30%
   size: 0.17           # metres across, give or take 40%
   sway: 0.5            # how far each flake drifts from side to side
@@ -277,9 +277,26 @@ aurora:
   # Each ribbon is a curtain hanging along an arc of a circle round `centre`.
   # Angles: 0 is east, 90 is north. These sit behind the village, seen from the south.
   ribbons:
-    - {radius: 27.0, start_deg: 15,  end_deg: 165, base_height: 19.0, height: 12.0}
-    - {radius: 33.0, start_deg: 40,  end_deg: 185, base_height: 23.0, height: 14.0}
-    - {radius: 23.0, start_deg: -10, end_deg: 110, base_height: 26.0, height: 10.0}
+    - {radius: 20.0, start_deg: 15,  end_deg: 165, base_height: 18.5, height: 10.0}
+    - {radius: 16.0, start_deg: 40,  end_deg: 185, base_height: 22.0, height: 10.5}
+    - {radius: 12.0, start_deg: -10, end_deg: 110, base_height: 25.5, height: 9.0}
+
+# --- Snow globe -------------------------------------------------------------
+# A glass sphere over the whole village, standing on a wooden base. Remove the block (or
+# set enabled to false) to go back to an open village. Everything that should be inside
+# has to fit: the glass is `radius` from a centre about 7.5 m above the snow, so it is 39 m
+# tall in the middle and 63 m across at its widest. Snow and shooting stars are cut off at
+# the glass automatically; the moon and the aurora are placed by hand to stay inside.
+snow_globe:
+  enabled: true
+  radius: 31.5           # metres: the size of the glass sphere (it can't be less than ground_radius)
+  ground_radius: 30.6    # where the glass meets the snow (the snow disc is 30 m in radius)
+  opacity: 0.04          # how visible the glass is looking straight through it
+  rim: 0.45              # how much more visible towards the edge of the sphere
+  highlight: 0.8         # strength of the reflections on the glass
+  tint: [0.80, 0.90, 1.0]
+  base_model: globe_base
+  base_height: 4.2       # the village is lifted by this much so the base stands on the table
 
 # --- Lamp light -------------------------------------------------------------
 # Every lamp post in the layout lights the ground and objects around its lantern.

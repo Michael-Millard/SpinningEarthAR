@@ -93,6 +93,7 @@ Lives in `3d_models/christmas/willowboxart/`, which is gitignored: the pack's `L
 | `ice_fisher` | 2,070 | A man on a ball of snow with a rod, plus his hole in the ice, bucket and catch |
 | `fence`, `bench` | about 1,250 each | |
 | `snow_pile_a`, `snow_pile_b` | 760 each | |
+| `globe_base` | 3,450 | Wooden stand for the snow globe, with gold bands; its top (not its bottom) is at the origin |
 | `snow_ground` | 5,200 | 60 m disc with a cobbled plaza in the middle and a level ring for the train track |
 
 Conventions, chosen to match the pack so both sets can share a scene and a shader:
@@ -147,6 +148,7 @@ To regenerate after editing the script (also re-renders the previews in `media/c
 - **Rink and skaters.** The skate park is gone and the rink is now a 7 m wide arc of ice across the front of the village (from 232 to 338 degrees round the centre). Five skaters, two of them child-sized, circle a loop on it at their own speeds and in their own lanes, swaying from foot to foot. The fisherman sits at the west end, clear of the loop. Three lamp posts on the plaza side light the ice. Settings are under `skaters:` in the config; the rink's shape is `RINK_*` in the Blender script, and the two have to agree.
 - **Shooting star.** Every 10 seconds (the first one 10 seconds in) a bright streak crosses the sky: a white head with a light blue tail that shrinks and fades behind it. Each one starts somewhere new above the village, heads in a new compass direction and falls at a new angle between 18 and 40 degrees. It gets the bloom halo. Settings are under `shooting_star:` in the config.
 - **Onlookers.** Seventeen standing villagers: eight along the outside of the rink watching the skaters, three on the plaza side of it, and six in the plaza by the big tree and the market stalls. Some are child-sized. They are plain layout entries, so they can be moved or added to by hand. All the figures (skaters, fisherman, villagers) have eyes so it's clear which way they face.
+- **Snow globe.** The whole village sits inside a glass sphere on a wooden base with gold bands. The glass (`shaders/globe.vs`, `shaders/globe.fs`) is nearly invisible looking straight through, brightens towards the edge of the sphere, and carries two soft reflections so it reads as glass. It is drawn last, over everything inside. The village is lifted by the height of the base so the base stands on the table. The globe is a tight dome over the village: 63 m across at its widest and 39 m tall, a little more than a hemisphere. To fit inside, the moon and the aurora were brought lower and closer to the middle, and snow and shooting stars are cut off at the glass. Settings are under `snow_globe:` in the config; removing the block gives the open village back.
 - **Video recording** (`include/my_recorder.hpp`, `src/my_recorder.cpp`), for both scenes. The `r` key toggles it; frames are read back from the window and written as H.264 at the webcam's frame rate, repeating or skipping frames so the video plays at real speed.
 - **Development aids:** `--no_camera`, `--snapshot_path`, `--camera_image_path` and `--record_on_start`.
 
@@ -174,7 +176,7 @@ To regenerate after editing the script (also re-renders the previews in `media/c
 - The marker is a single one on A4: an 8x8 grid of squares, labelled ID 30, 201.5 mm across the black square (being reprinted, the first print is scratched). The config assumes it is from `DICT_6X6_250`; this still needs confirming on the live webcam. If the terminal never prints "found marker 30", the dictionary is the first thing to check.
 - Is the night tint on the webcam feed the right strength for the room it will be shown in? It is tuned on a flat grey test image, not a real room.
 - The webcam's field of view is an estimate (55 degrees across the 640 x 480 frame). Is it close enough, or is a proper calibration needed?
-- How big should the village be relative to the marker? It is 1:100 for now: the 60 m ground disc is 60 cm wide on the table, three times the width of the marker.
+- How big should the snow globe be on the table? It is 1:100 (`village_scale: 0.01`): about 63 cm wide and 43 cm tall including its base, three times the width of the marker.
 - A single marker is lost as soon as a hand or the edge of the frame covers part of it. Worth printing a small board of several markers later?
 - The aurora hangs on the north side, so it is behind the village only when the camera looks from the south (the bottom edge of the marker). Should it ring the whole village instead?
 
@@ -182,6 +184,7 @@ To regenerate after editing the script (also re-renders the previews in `media/c
 
 - **2026-12-01**
   - A shooting star every 10 seconds.
+  - The village is now inside a snow globe: first a tall sphere, then, at the user's request, a tighter dome. The village is back at 1:100 on the table.
   - Villagers watching the skaters and standing in the plaza.
   - Replaced the skate park and the small oval rink with a broad arc of ice across the front. Added skaters circling it and a man fishing through a hole in the ice at its west end. The townhouse moved a little north to make room.
   - macOS port: Apple Vision hand tracking, AVFoundation webcam, Retina fix (branch `macos-port`).

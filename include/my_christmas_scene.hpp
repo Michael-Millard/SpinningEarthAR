@@ -331,6 +331,25 @@ private:
     float smokeOpacity_ = 0.45f;
     glm::vec3 smokeColor_{0.78f, 0.80f, 0.86f};
 
+    // Snow globe: a glass sphere over the whole village, standing on a base. The village
+    // is lifted by the height of the base so that the base, not the snow, sits on the table.
+    bool globe_ = false;
+    std::unique_ptr<Shader> globeShader_;
+    unsigned int globeVao_ = 0;
+    unsigned int globeVbo_ = 0;
+    int globeVertexCount_ = 0;
+    float globeLift_ = 0.0f;                // metres
+    float globeRadius_ = 0.0f;              // metres
+    float globeCentreHeight_ = 0.0f;        // metres above the snow
+    // True if a point (map x, y and height, in metres) is inside the glass, or there is no globe
+    bool insideGlobe(float x, float y, float height, float margin = 0.5f) const;
+    glm::vec3 globeTint_{0.80f, 0.90f, 1.0f};
+    float globeOpacity_ = 0.04f;
+    float globeRim_ = 0.45f;
+    float globeHighlight_ = 0.8f;
+    void setupGlobe(const YAML::Node& globe);
+    void drawGlobe(const glm::mat4& view, const glm::mat4& projection, const glm::mat4& villageToWorld);
+
     // Shooting star: every so often a bright streak crosses the sky on a downward diagonal
     float starEvery_ = 0.0f;                // seconds between stars; 0 turns them off
     float starDuration_ = 1.1f;             // seconds each one lasts
