@@ -249,12 +249,12 @@ moon:
 shooting_star:
   every: 10.0            # seconds between stars
   duration: 1.1          # seconds each one takes to cross
-  height: [24.0, 34.0]   # it starts somewhere between these heights
-  radius: 12.0           # and within this distance of the village centre (keeps it inside the globe)
+  height: [29.0, 34.0]   # it starts somewhere between these heights
+  radius: 10.0           # and within this distance of the village centre (keeps it inside the globe)
   travel: 20.0           # metres it covers
-  slope_deg: [18.0, 40.0]    # how steeply it falls: somewhere between these angles below level
-  tail: 9.0              # metres
-  size: 0.9              # metres across at the head
+  slope_deg: [8.0, 20.0]     # how steeply it falls: somewhere between these angles below level
+  tail: 10.0             # metres
+  size: 0.5              # metres across at the head
   color: [0.60, 0.85, 1.0]
   brightness: 1.8
 
@@ -270,16 +270,17 @@ snow:
   color: [0.85, 0.90, 1.0]
 
 aurora:
-  strength: 0.5        # overall brightness; 0 turns it off
+  strength: 0.6        # overall brightness; 0 turns it off
   centre: [0, 0]
   low_color: [0.20, 1.0, 0.55]     # along the bright lower edge
   high_color: [0.55, 0.30, 0.95]   # where it fades out at the top
   # Each ribbon is a curtain hanging along an arc of a circle round `centre`.
   # Angles: 0 is east, 90 is north. These sit behind the village, seen from the south.
   ribbons:
-    - {radius: 20.0, start_deg: 15,  end_deg: 165, base_height: 18.5, height: 10.0}
-    - {radius: 16.0, start_deg: 40,  end_deg: 185, base_height: 22.0, height: 10.5}
-    - {radius: 12.0, start_deg: -10, end_deg: 110, base_height: 25.5, height: 9.0}
+    - {radius: 22.0, start_deg: 0,   end_deg: 180, base_height: 15.5, height: 11.5}
+    - {radius: 18.0, start_deg: 25,  end_deg: 200, base_height: 19.5, height: 12.0}
+    - {radius: 13.0, start_deg: -20, end_deg: 125, base_height: 23.5, height: 11.5}
+    - {radius: 8.0,  start_deg: 60,  end_deg: 220, base_height: 27.0, height: 10.0}
 
 # --- Snow globe -------------------------------------------------------------
 # A glass sphere over the whole village, standing on a wooden base. Remove the block (or
