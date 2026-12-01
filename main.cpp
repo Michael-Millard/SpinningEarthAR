@@ -9,6 +9,7 @@
 #include <my_cli.hpp>
 #include <my_bg_quad.hpp>
 #include <my_scene.hpp>
+#include <my_recorder.hpp>
 #include <my_earth_scene.hpp>
 #include <my_christmas_scene.hpp>
 
@@ -201,6 +202,12 @@ int main(int argc, char** argv) {
     BackgroundQuad bgQuad(options.bgVertexShaderPath, options.bgFragmentShaderPath);
     bgQuad.initialize();
 
+    // Video recording, toggled with the 'r' key
+    Recorder recorder(options.recordDir, static_cast<double>(options.fps > 0 ? options.fps : 30));
+    const char* kWindowTitle = "Globe";
+    bool recordKeyWasDown = false;
+    bool wantRecording = options.recordOnStart;
+
     // Render loop
     FrameContext frame;
     float prevFrame = static_cast<float>(glfwGetTime());
@@ -285,12 +292,30 @@ int main(int argc, char** argv) {
             glfwSetWindowShouldClose(window, true);
         }
 
+        // 'r' starts and stops recording (acting once per press, not while held down)
+        const bool recordKeyDown = glfwGetKey(window, GLFW_KEY_R) == GLFW_PRESS;
+        if (recordKeyDown && !recordKeyWasDown) {
+            wantRecording = !recorder.isRecording();
+        }
+        recordKeyWasDown = recordKeyDown;
+        if (wantRecording && !recorder.isRecording()) {
+            if (!recorder.start(screenWidth, screenHeight, glfwGetTime())) {
+                wantRecording = false;
+            }
+            glfwSetWindowTitle(window, recorder.isRecording() ? "Globe - recording (press r to stop)" : kWindowTitle);
+        } else if (!wantRecording && recorder.isRecording()) {
+            recorder.stop();
+            glfwSetWindowTitle(window, kWindowTitle);
+        }
+        recorder.capture(screenWidth, screenHeight, glfwGetTime());
+
         // Swap buffers and poll events
         glfwSwapBuffers(window);
         glfwPollEvents();
     }
 
-    // Clean up and exit
+    // Clean up and exit (finishing the video file if one is still being recorded)
+    recorder.stop();
     glfwDestroyWindow(window);
     glfwTerminate();
     return 0;

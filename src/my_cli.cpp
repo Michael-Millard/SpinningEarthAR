@@ -54,6 +54,14 @@ CLIOptions parseCli(int argc, char** argv) {
             } else {
                 std::cerr << "Missing value for --camera_image_path\n";
             }
+        } else if (isFlag(a, "--record_dir", "--record-dir")) {
+            if (i + 1 < args.size()) {
+                opts.recordDir = args[++i];
+            } else {
+                std::cerr << "Missing value for --record_dir\n";
+            }
+        } else if (isFlag(a, "--record_on_start", "--record-on-start")) {
+            opts.recordOnStart = true;
         } else if (isFlag(a, "--snapshot_path", "--snapshot")) {
             if (i + 1 < args.size()) {
                 opts.snapshotPath = args[++i];
@@ -345,6 +353,8 @@ void printHelp(const char* prog) {
         << "  --no_camera                               Run without a webcam: plain background, no hand tracking\n"
         << "  --camera_image_path <string>              Use a still image in place of the webcam (no hand tracking)\n"
         << "  --snapshot_path <string>                  Save one frame to this image file, then exit\n"
+        << "  --record_dir <string>                     Folder for videos recorded with the 'r' key (default: recordings)\n"
+        << "  --record_on_start                         Start recording straight away\n"
         << "  --snapshot_after <float>                  Seconds to wait before the snapshot (default: 1.0)\n"
         << "  --webcam_name <string>                    Name of the webcam (default: Webcam)\n"
         << "  --device_name <string>                    Device name (default: /dev/video0)\n"

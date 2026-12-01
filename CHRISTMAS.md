@@ -19,6 +19,8 @@ make run ARGS="--scene christmas --no_camera"     # plain background, no webcam 
 
 Or set `scene: christmas` in `config/config.yaml`. The layout, lighting, track and marker settings live in `config/christmas.yaml`; edit and rerun, no rebuild needed. Set `tilt_deg: 90` and `spin_deg_per_sec: 0` there for a top-down view while arranging things (with `--no_camera`).
 
+While it is running, press `r` to start recording a video of the window and `r` again to stop. Videos are saved as `recordings/recording_<date>_<time>.mp4` (no sound); the window title shows when a recording is in progress. Press `x` or Escape to quit.
+
 ### The marker
 
 Lay the printed ArUco marker flat on the table and point the webcam at it. The village appears centred on the marker with north (the chapel) towards the top of the marker, and disappears when the marker is covered or leaves the frame. The terminal prints a line each time the marker is found or lost.
@@ -131,7 +133,8 @@ To regenerate after editing the script (also re-renders the previews in `media/c
   - **Train smoke:** puffs left behind at the chimney's position at the moment each was puffed, rising, growing and fading.
   - **Aurora** (`shaders/aurora.vs`, `shaders/aurora.fs`): three curtains, each a grid bent into a wavy arc in the northern sky by the vertex shader, green at the lower edge fading to violet, with shimmering rays, drawn with additive blending.
   - **Moon:** the Earth scene's moon model, drawn unlit in the north-west sky; it picks up the bloom halo.
-- **Development aids:** `--no_camera`, `--snapshot_path` and `--camera_image_path`.
+- **Video recording** (`include/my_recorder.hpp`, `src/my_recorder.cpp`), for both scenes. The `r` key toggles it; frames are read back from the window and written as H.264 at the webcam's frame rate, repeating or skipping frames so the video plays at real speed.
+- **Development aids:** `--no_camera`, `--snapshot_path`, `--camera_image_path` and `--record_on_start`.
 
 ### Still to do
 
@@ -168,6 +171,7 @@ To regenerate after editing the script (also re-renders the previews in `media/c
   - macOS port: Apple Vision hand tracking, AVFoundation webcam, Retina fix (branch `macos-port`).
   - Chose the WillowBoxArt pack for characters, sleigh and train; added it locally and credited it.
   - Wrote `tools/blender/generate_village.py` and generated the first set of 16 village assets with preview renders.
+  - Video recording with the `r` key.
   - Step 6: atmosphere. Falling snow, aurora curtains, the moon, and smoke from the train's chimney.
   - Step 5: motion. The train runs round the loop with its carts steering separately and its wheels turning; the sleigh, Santa and six reindeer circle overhead.
   - Step 3: night look. Moonlit village, darkened and cooled webcam feed, glowing windows, lanterns and fairy lights with a bloom halo.

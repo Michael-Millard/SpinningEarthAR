@@ -79,6 +79,7 @@ target_sources(MillSpinningGlobe PRIVATE
     src/my_cli.cpp
     src/my_bg_quad.cpp
     src/my_marker.cpp
+    src/my_recorder.cpp
     src/my_earth_scene.cpp
     src/my_christmas_scene.cpp
 )

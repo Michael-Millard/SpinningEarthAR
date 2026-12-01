@@ -84,6 +84,8 @@ The defaults in config.yaml are pretty good. You shouldn't need to modify parame
 - `--no_camera`: Run without a webcam: plain background, no hand tracking.
 - `--camera_image_path <string>`: Use a still image in place of the webcam (no hand tracking).
 - `--snapshot_path <string>`: Save one frame to this image file, then exit.
+- `--record_dir <string>`: Folder for videos recorded with the `r` key (default: recordings).
+- `--record_on_start`: Start recording straight away.
 - `--snapshot_after <float>`: Seconds to wait before the snapshot (default: 1.0).
 - `--webcam_name <string>`: Name of the webcam (default: Webcam).
 - `--device_name <string>`: Device name (default: /dev/video0).
