@@ -1,0 +1,37 @@
+CHRISTMAS.md
+  s_6900d6b425d383::t_e37deec6e0d787 22-23,136-137,174
+include/my_cli.hpp
+  s_6900d6b425d383::t_b2d4fc4248bb8c 19-22,79-81,145-146
+README.md
+  s_6900d6b425d383::t_b2d4fc4248bb8c 87-88
+src/my_cli.cpp
+  s_6900d6b425d383::t_b2d4fc4248bb8c 57-64,356-357
+config/config.yaml
+  s_6900d6b425d383::t_b2d4fc4248bb8c 8-11
+main.cpp
+  s_6900d6b425d383::t_b2d4fc4248bb8c 12,205-210,295-311,317-318
+.gitignore
+  s_6900d6b425d383::t_b2d4fc4248bb8c 15-17
+CMakeLists.txt
+  s_6900d6b425d383::t_2027acc1465595 82
+include/my_recorder.hpp
+  s_6900d6b425d383::t_ae26d8b59effad 1-41
+src/my_recorder.cpp
+  s_6900d6b425d383::t_3a140ed4673246 1-69
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "7028b9ad5ed6b2a0e288e3d248091a35a291e16e",
+  "prompts": {},
+  "sessions": {
+    "s_6900d6b425d383": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "df7af26d-6c83-408d-8645-ba2ea0dfa85f",
+        "model": "unknown"
+      },
+      "human_author": "Michael Millard <michaelmillard14@gmail.com>"
+    }
+  }
+}
