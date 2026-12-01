@@ -46,6 +46,10 @@ ChristmasScene::~ChristmasScene() {
     glDeleteTextures(2, bloomTex_);
     glDeleteRenderbuffers(1, &bloomDepth_);
     glDeleteVertexArrays(1, &fullscreenVao_);
+    glDeleteVertexArrays(1, &particleVao_);
+    glDeleteBuffers(1, &particleVbo_);
+    glDeleteVertexArrays(1, &auroraVao_);
+    glDeleteBuffers(1, &auroraVbo_);
 }
 
 ChristmasScene::ChristmasScene(const CLIOptions& options) {
@@ -94,6 +98,7 @@ ChristmasScene::ChristmasScene(const CLIOptions& options) {
     if (config["layout"]) buildLayout(config["layout"]);
     if (config["track"]) buildTrack(config["track"]);
     if (config["sleigh"]) setupSleigh(config["sleigh"]);
+    setupAtmosphere(config);
 
     if (!missingFiles_.empty()) {
         std::cout << "Christmas scene: " << missingFiles_.size() << " model file(s) not found and skipped.\n"
@@ -362,6 +367,42 @@ void ChristmasScene::setupTrain(const YAML::Node& train) {
     railTop_ = valueOr(train, "rail_top_cm", railTop_);
     const size_t startPiece = std::min(trackPath_.size() - 1, static_cast<size_t>(valueOr(train, "on_piece", 0)));
     trainStart_ = trackPath_[startPiece].startDistance + trackPath_[startPiece].length * 0.5f;
+
+    // Smoke comes out of a point on the first car (the engine, if `cars` lists it first)
+    if (train["smoke"] && !trainCars_.empty()) {
+        const YAML::Node& smoke = train["smoke"];
+        smokeEnabled_ = valueOr(smoke, "enabled", true);
+        smokeCar_ = 0;
+        chimney_ = vec3Or(smoke, "chimney_cm", chimney_);
+        smokePuffs_ = std::max(1, valueOr(smoke, "puffs", smokePuffs_));
+        smokeLife_ = std::max(0.1f, valueOr(smoke, "life", smokeLife_));
+        smokeRise_ = valueOr(smoke, "rise", smokeRise_);
+        smokeSize_ = vec2Or(smoke, "size", smokeSize_);
+        smokeOpacity_ = valueOr(smoke, "opacity", smokeOpacity_);
+        smokeColor_ = vec3Or(smoke, "color", smokeColor_);
+    }
+}
+
+// Where a car is at a given time: held on the track by two points along its length
+glm::mat4 ChristmasScene::carToVillage(const TrainCar& car, float time) const {
+    const float trainAt = trainStart_ + trainDirection_ * trainSpeed_ * time;
+
+    // The model's front is at -X, so points with smaller X are further along the loop
+    glm::vec3 front, rear;
+    float frontHeading, rearHeading;
+    sampleTrack(trainAt - trainDirection_ * car.frontX, front, frontHeading);
+    sampleTrack(trainAt - trainDirection_ * car.rearX, rear, rearHeading);
+
+    // Turn the car so its +X axis runs from the front point to the rear point
+    const glm::vec3 along = rear - front;
+    const float yaw = glm::length(along) > 1e-3f
+        ? glm::degrees(std::atan2(-along.z, along.x))
+        : -frontHeading + (trainDirection_ > 0.0f ? 180.0f : 0.0f);
+    const glm::vec3 middle = (front + rear) * 0.5f + glm::vec3(0.0f, railTop_, 0.0f);
+    return trackToVillage_
+        * glm::translate(glm::mat4(1.0f), middle)
+        * rotateY(yaw)
+        * glm::translate(glm::mat4(1.0f), glm::vec3(-(car.frontX + car.rearX) * 0.5f, 0.0f, 0.0f));
 }
 
 // The sleigh with Santa aboard, and reindeer in pairs out in front
@@ -408,24 +449,8 @@ void ChristmasScene::updateMotion(float time) {
 
     // --- Train ---
     const float travelled = trainSpeed_ * time;
-    const float trainAt = trainStart_ + trainDirection_ * travelled;
     for (const TrainCar& car : trainCars_) {
-        // The model's front is at -X, so points with smaller X are further along the loop
-        glm::vec3 front, rear;
-        float frontHeading, rearHeading;
-        sampleTrack(trainAt - trainDirection_ * car.frontX, front, frontHeading);
-        sampleTrack(trainAt - trainDirection_ * car.rearX, rear, rearHeading);
-
-        // Turn the car so its +X axis runs from the front point to the rear point
-        const glm::vec3 along = rear - front;
-        const float yaw = glm::length(along) > 1e-3f
-            ? glm::degrees(std::atan2(-along.z, along.x))
-            : -frontHeading + (trainDirection_ > 0.0f ? 180.0f : 0.0f);
-        const glm::vec3 middle = (front + rear) * 0.5f + glm::vec3(0.0f, railTop_, 0.0f);
-        const glm::mat4 carToVillage = trackToVillage_
-            * glm::translate(glm::mat4(1.0f), middle)
-            * rotateY(yaw)
-            * glm::translate(glm::mat4(1.0f), glm::vec3(-(car.frontX + car.rearX) * 0.5f, 0.0f, 0.0f));
+        const glm::mat4 carToVillage = this->carToVillage(car, time);
 
         for (Mesh* mesh : car.body) {
             moving_.push_back({mesh, carToVillage, glm::mat4(1.0f)});
@@ -469,6 +494,253 @@ void ChristmasScene::updateMotion(float time) {
             moving_.push_back({&mesh, flyerToVillage, glm::mat4(1.0f)});
         }
     }
+
+    // --- Moon ---
+    if (moonModel_) {
+        const glm::mat4 moonToVillage = moonToVillage_ * rotateY(moonSpinDegPerSec_ * time);
+        for (Mesh& mesh : moonModel_->meshes()) {
+            moving_.push_back({&mesh, moonToVillage, glm::mat4(1.0f), moonBrightness_});
+        }
+    }
+}
+
+void ChristmasScene::setupAtmosphere(const YAML::Node& config) {
+    // --- Moon ---
+    if (config["moon"]) {
+        const YAML::Node& moon = config["moon"];
+        moonModel_ = getModelByPath(valueOr(moon, "path", std::string("3d_models/moon.obj")), "Moon");
+        if (moonModel_) {
+            const glm::vec2 at = vec2Or(moon, "at", glm::vec2(-18.0f, 24.0f));
+            const glm::vec3 size = moonModel_->boundsMax() - moonModel_->boundsMin();
+            const float modelDiameter = std::max(size.x, std::max(size.y, size.z));
+            const float diameterCm = valueOr(moon, "diameter", 6.0f) * kCmPerMetre;
+            moonToVillage_ = glm::translate(glm::mat4(1.0f), mapToVillage(at.x, at.y, valueOr(moon, "height", 30.0f)))
+                * rotateY(valueOr(moon, "rot", 0.0f))
+                * glm::scale(glm::mat4(1.0f), glm::vec3(modelDiameter > 0.0f ? diameterCm / modelDiameter : 1.0f));
+            moonSpinDegPerSec_ = valueOr(moon, "spin_deg_per_sec", 0.0f);
+            moonBrightness_ = valueOr(moon, "brightness", moonBrightness_);
+        }
+    }
+
+    // --- Particles (snow and smoke) ---
+    const YAML::Node snow = config["snow"];
+    const int flakes = snow ? valueOr(snow, "count", 1400) : 0;
+    if (flakes > 0) {
+        snowCentre_ = vec2Or(snow, "centre", snowCentre_);
+        snowTop_ = valueOr(snow, "top", snowTop_);
+        snowSway_ = valueOr(snow, "sway", snowSway_);
+        snowOpacity_ = valueOr(snow, "opacity", snowOpacity_);
+        snowColor_ = vec3Or(snow, "color", snowColor_);
+        const float radius = valueOr(snow, "radius", 30.0f);
+        const float speed = valueOr(snow, "fall_speed", 2.2f);
+        const float size = valueOr(snow, "size", 0.16f);
+
+        // A fixed, repeatable scatter: the same flakes every run
+        unsigned int seed = 20261201u;
+        auto random01 = [&seed]() {
+            seed = seed * 1664525u + 1013904223u;
+            return static_cast<float>(seed >> 8) / 16777216.0f;
+        };
+        snowflakes_.reserve(flakes);
+        for (int i = 0; i < flakes; ++i) {
+            // Square root spreads the flakes evenly over the disc rather than bunching at the centre
+            const float r = radius * std::sqrt(random01());
+            const float a = 6.28318530718f * random01();
+            Snowflake flake;
+            flake.at = glm::vec2(r * std::cos(a), r * std::sin(a));
+            flake.startHeight = random01();
+            flake.speed = speed * (0.7f + 0.6f * random01());
+            flake.size = size * (0.6f + 0.8f * random01());
+            flake.phase = 6.28318530718f * random01();
+            snowflakes_.push_back(flake);
+        }
+    }
+    if (!snowflakes_.empty() || smokeEnabled_) {
+        particleShader_ = std::make_unique<Shader>("shaders/particle.vs", "shaders/particle.fs");
+        glGenVertexArrays(1, &particleVao_);
+        glGenBuffers(1, &particleVbo_);
+        glBindVertexArray(particleVao_);
+        glBindBuffer(GL_ARRAY_BUFFER, particleVbo_);
+        glEnableVertexAttribArray(0);
+        glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(ParticleVertex), (void*)offsetof(ParticleVertex, position));
+        glEnableVertexAttribArray(1);
+        glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, sizeof(ParticleVertex), (void*)offsetof(ParticleVertex, uv));
+        glEnableVertexAttribArray(2);
+        glVertexAttribPointer(2, 4, GL_FLOAT, GL_FALSE, sizeof(ParticleVertex), (void*)offsetof(ParticleVertex, color));
+        glBindVertexArray(0);
+    }
+
+    // --- Aurora ---
+    if (config["aurora"] && valueOr(config["aurora"], "strength", 0.0f) > 0.0f) {
+        const YAML::Node& aurora = config["aurora"];
+        auroraStrength_ = valueOr(aurora, "strength", auroraStrength_);
+        auroraCentre_ = vec2Or(aurora, "centre", auroraCentre_);
+        auroraLowColor_ = vec3Or(aurora, "low_color", auroraLowColor_);
+        auroraHighColor_ = vec3Or(aurora, "high_color", auroraHighColor_);
+        if (aurora["ribbons"]) {
+            float phase = 0.0f;
+            for (const auto& item : aurora["ribbons"]) {
+                auroraRibbons_.push_back({valueOr(item, "radius", 27.0f), valueOr(item, "start_deg", 20.0f),
+                    valueOr(item, "end_deg", 160.0f), valueOr(item, "base_height", 20.0f),
+                    valueOr(item, "height", 12.0f), phase});
+                phase += 2.1f;
+            }
+        }
+        auroraShader_ = std::make_unique<Shader>("shaders/aurora.vs", "shaders/aurora.fs");
+
+        // A grid of (u, v) points as triangles; the vertex shader bends it into a curtain
+        const int kColumns = 160;
+        const int kRows = 6;
+        std::vector<glm::vec2> grid;
+        for (int col = 0; col < kColumns; ++col) {
+            for (int row = 0; row < kRows; ++row) {
+                const float u0 = static_cast<float>(col) / kColumns, u1 = static_cast<float>(col + 1) / kColumns;
+                const float v0 = static_cast<float>(row) / kRows, v1 = static_cast<float>(row + 1) / kRows;
+                grid.insert(grid.end(), {{u0, v0}, {u1, v0}, {u1, v1}, {u0, v0}, {u1, v1}, {u0, v1}});
+            }
+        }
+        auroraVertexCount_ = static_cast<int>(grid.size());
+        glGenVertexArrays(1, &auroraVao_);
+        glGenBuffers(1, &auroraVbo_);
+        glBindVertexArray(auroraVao_);
+        glBindBuffer(GL_ARRAY_BUFFER, auroraVbo_);
+        glBufferData(GL_ARRAY_BUFFER, grid.size() * sizeof(glm::vec2), grid.data(), GL_STATIC_DRAW);
+        glEnableVertexAttribArray(0);
+        glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, sizeof(glm::vec2), (void*)0);
+        glBindVertexArray(0);
+    }
+}
+
+void ChristmasScene::addParticle(const glm::vec3& worldPos, float worldSize, const glm::vec4& color,
+                                 const glm::vec3& right, const glm::vec3& up) {
+    const glm::vec3 r = right * (worldSize * 0.5f);
+    const glm::vec3 u = up * (worldSize * 0.5f);
+    const ParticleVertex corners[4] = {
+        {worldPos - r - u, {-1.0f, -1.0f}, color},
+        {worldPos + r - u, {1.0f, -1.0f}, color},
+        {worldPos + r + u, {1.0f, 1.0f}, color},
+        {worldPos - r + u, {-1.0f, 1.0f}, color},
+    };
+    for (int index : {0, 1, 2, 0, 2, 3}) {
+        particleVertices_.push_back(corners[index]);
+    }
+}
+
+// Draws and empties particleVertices_. Expects particleShader_ in use with blending set up.
+void ChristmasScene::flushParticles(float softness) {
+    if (particleVertices_.empty()) return;
+    particleShader_->setFloat("softness", softness);
+    glBindVertexArray(particleVao_);
+    glBindBuffer(GL_ARRAY_BUFFER, particleVbo_);
+    glBufferData(GL_ARRAY_BUFFER, particleVertices_.size() * sizeof(ParticleVertex), particleVertices_.data(), GL_STREAM_DRAW);
+    glDrawArrays(GL_TRIANGLES, 0, static_cast<GLsizei>(particleVertices_.size()));
+    glBindVertexArray(0);
+    particleVertices_.clear();
+}
+
+// The see-through things. They are tested against the solid village's depth, so buildings
+// hide what is behind them, but they don't write depth themselves, so they never hide
+// each other.
+void ChristmasScene::drawAtmosphere(const glm::mat4& view, const glm::mat4& projection,
+                                    const glm::mat4& villageToWorld, float time) {
+    const bool haveParticles = particleShader_ && (!snowflakes_.empty() || smokeEnabled_);
+    if (!auroraShader_ && !haveParticles) return;
+
+    glEnable(GL_BLEND);
+    glDepthMask(GL_FALSE);
+    glDisable(GL_CULL_FACE);    // curtains and dots are seen from both sides
+
+    // --- Aurora: light adds to whatever is behind it ---
+    if (auroraShader_) {
+        glBlendFunc(GL_ONE, GL_ONE);
+        auroraShader_->use();
+        auroraShader_->setMat4("model", villageToWorld);
+        auroraShader_->setMat4("view", view);
+        auroraShader_->setMat4("projection", projection);
+        auroraShader_->setFloat("time", time);
+        auroraShader_->setFloat("strength", auroraStrength_);
+        auroraShader_->setVec3("lowColor", auroraLowColor_);
+        auroraShader_->setVec3("highColor", auroraHighColor_);
+        const glm::vec3 centre = mapToVillage(auroraCentre_.x, auroraCentre_.y);
+        auroraShader_->setVec2("centre", centre.x, centre.z);
+        glBindVertexArray(auroraVao_);
+        for (const AuroraRibbon& ribbon : auroraRibbons_) {
+            auroraShader_->setFloat("phase", ribbon.phase);
+            auroraShader_->setFloat("radius", ribbon.radius * kCmPerMetre);
+            auroraShader_->setVec2("angles", glm::radians(ribbon.startDeg), glm::radians(ribbon.endDeg));
+            auroraShader_->setFloat("baseHeight", ribbon.baseHeight * kCmPerMetre);
+            auroraShader_->setFloat("height", ribbon.height * kCmPerMetre);
+            glDrawArrays(GL_TRIANGLES, 0, auroraVertexCount_);
+        }
+        glBindVertexArray(0);
+    }
+
+    if (haveParticles) {
+        // Dots face the camera: build them from the camera's own right and up directions
+        const glm::mat4 cameraToWorld = glm::inverse(view);
+        const glm::vec3 right = glm::normalize(glm::vec3(cameraToWorld[0]));
+        const glm::vec3 up = glm::normalize(glm::vec3(cameraToWorld[1]));
+        const float worldPerMetre = glm::length(glm::vec3(villageToWorld[0])) * kCmPerMetre;
+        auto toWorld = [&villageToWorld](const glm::vec3& village) {
+            return glm::vec3(villageToWorld * glm::vec4(village, 1.0f));
+        };
+
+        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+        particleShader_->use();
+        particleShader_->setMat4("view", view);
+        particleShader_->setMat4("projection", projection);
+
+        // --- Smoke ---
+        // Puff k left the chimney `age` seconds ago, from wherever the chimney was then,
+        // and has been rising and spreading since.
+        if (smokeEnabled_ && smokeCar_ >= 0 && smokeCar_ < static_cast<int>(trainCars_.size())) {
+            struct Puff { glm::vec3 world; float size; float alpha; float depth; };
+            std::vector<Puff> puffs;
+            puffs.reserve(smokePuffs_);
+            for (int k = 0; k < smokePuffs_; ++k) {
+                const float offset = smokeLife_ * static_cast<float>(k) / static_cast<float>(smokePuffs_);
+                const float age = std::fmod(time + offset, smokeLife_);
+                const float born = time - age;
+                if (born < 0.0f) continue;      // not puffed yet
+                const float life = age / smokeLife_;
+
+                // Each puff keeps its own small sideways drift for its whole life
+                const float wobble = static_cast<float>(k) * 2.399f + std::floor((time + offset) / smokeLife_) * 1.7f;
+                const glm::vec3 drift(std::sin(wobble) * 0.45f, 0.0f, std::cos(wobble * 1.3f) * 0.45f);
+
+                const glm::vec3 chimney = glm::vec3(carToVillage(trainCars_[smokeCar_], born) * glm::vec4(chimney_, 1.0f));
+                const glm::vec3 village = chimney
+                    + (glm::vec3(0.0f, smokeRise_ * age * (1.0f - 0.35f * life), 0.0f) + drift * age) * kCmPerMetre;
+                const glm::vec3 world = toWorld(village);
+                const float size = glm::mix(smokeSize_.x, smokeSize_.y, std::sqrt(life)) * worldPerMetre;
+                const float alpha = smokeOpacity_ * (1.0f - life) * glm::smoothstep(0.0f, 0.08f, life);
+                puffs.push_back({world, size, alpha, (view * glm::vec4(world, 1.0f)).z});
+            }
+            // Furthest first, so nearer puffs blend over the ones behind
+            std::sort(puffs.begin(), puffs.end(), [](const Puff& a, const Puff& b) { return a.depth < b.depth; });
+            for (const Puff& puff : puffs) {
+                addParticle(puff.world, puff.size, glm::vec4(smokeColor_, puff.alpha), right, up);
+            }
+            flushParticles(0.9f);
+        }
+
+        // --- Snow ---
+        for (const Snowflake& flake : snowflakes_) {
+            const float fallen = std::fmod(flake.startHeight + flake.speed * time / snowTop_, 1.0f);
+            const float height = snowTop_ * (1.0f - fallen);
+            const glm::vec2 sway(std::sin(time * 0.9f + flake.phase), std::cos(time * 0.7f + flake.phase * 1.3f));
+            const glm::vec2 at = snowCentre_ + flake.at + sway * snowSway_;
+            // Fade in at the top and out just above the ground rather than popping
+            const float fade = glm::smoothstep(0.0f, 0.08f, fallen) * (1.0f - glm::smoothstep(0.96f, 1.0f, fallen));
+            addParticle(toWorld(mapToVillage(at.x, at.y, height)), flake.size * worldPerMetre,
+                glm::vec4(snowColor_, snowOpacity_ * fade), right, up);
+        }
+        flushParticles(0.6f);
+    }
+
+    glEnable(GL_CULL_FACE);
+    glDepthMask(GL_TRUE);
+    glDisable(GL_BLEND);
 }
 
 void ChristmasScene::render(const FrameContext& frame) {
@@ -510,7 +782,10 @@ void ChristmasScene::render(const FrameContext& frame) {
     shader_->setVec3("groundColor", groundColor_);
 
     drawInstances(villageToWorld, Pass::Colour);
+    drawAtmosphere(view, projection, villageToWorld, frame.elapsedTime);
     if (bloomStrength_ > 0.0f) {
+        // drawAtmosphere switched shaders; the bloom pass draws the village again
+        shader_->use();
         renderBloom(villageToWorld);
     }
 }
@@ -539,10 +814,11 @@ void ChristmasScene::drawInstances(const glm::mat4& villageToWorld, Pass pass) {
         }
     }
     for (const DrawItem& item : moving_) {
-        const bool glow = isGlowMesh(*item.mesh);
+        const float emissive = item.emissive > 0.0f ? item.emissive
+            : (isGlowMesh(*item.mesh) ? glowBrightness_ : 0.0f);
         shader_->setMat4("model", villageToWorld * item.model);
-        shader_->setFloat("lit", glow ? 0.0f : litForSolid);
-        shader_->setFloat("emissive", glow ? glowBrightness_ : 0.0f);
+        shader_->setFloat("lit", emissive > 0.0f ? 0.0f : litForSolid);
+        shader_->setFloat("emissive", emissive);
         item.mesh->draw(*shader_, item.meshModel);
     }
 }

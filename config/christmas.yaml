@@ -167,6 +167,41 @@ layout:
   - {model: gift_box_1,  at: [1.6, 3.4],   rot: 200,  scale: 1.8}
   - {model: candy_cane,  at: [-4.3, 0.2],  rot: 90,   scale: 2.0}
 
+# --- Atmosphere -------------------------------------------------------------
+# Distances are in village metres. Remove a block (or set its count/strength to 0) to
+# switch that effect off.
+moon:
+  path: "3d_models/moon.obj"
+  at: [-17, 23]        # map position; it hangs in the sky to the north-west
+  height: 27.0
+  diameter: 6.0
+  rot: 200.0           # which face of the moon is towards the south
+  brightness: 0.6      # it also gets the halo, which brightens it further
+  spin_deg_per_sec: 0.0
+
+snow:
+  count: 1400
+  radius: 31.0         # flakes fall inside this distance of `centre`
+  centre: [0, 0]
+  top: 26.0            # where they appear; they fade out as they reach the ground
+  fall_speed: 2.2      # metres per second, give or take 30%
+  size: 0.17           # metres across, give or take 40%
+  sway: 0.5            # how far each flake drifts from side to side
+  opacity: 0.85
+  color: [0.85, 0.90, 1.0]
+
+aurora:
+  strength: 0.5        # overall brightness; 0 turns it off
+  centre: [0, 0]
+  low_color: [0.20, 1.0, 0.55]     # along the bright lower edge
+  high_color: [0.55, 0.30, 0.95]   # where it fades out at the top
+  # Each ribbon is a curtain hanging along an arc of a circle round `centre`.
+  # Angles: 0 is east, 90 is north. These sit behind the village, seen from the south.
+  ribbons:
+    - {radius: 27.0, start_deg: 15,  end_deg: 165, base_height: 19.0, height: 12.0}
+    - {radius: 33.0, start_deg: 40,  end_deg: 185, base_height: 23.0, height: 14.0}
+    - {radius: 23.0, start_deg: -10, end_deg: 110, base_height: 26.0, height: 10.0}
+
 # --- Sleigh -----------------------------------------------------------------
 # Santa's sleigh and its reindeer fly a banked circle above the village, anticlockwise
 # seen from above. Distances are in village metres.
@@ -234,5 +269,14 @@ track:
     # Parts of the model that steer on their own round the curves, by object name
     cars: ["Engine", "GiftCart", "PassengerCart", "Coupler_01", "Coupler_02"]
     wheel_name: "Wheel"  # objects with this in their name roll
+    smoke:
+      enabled: true
+      chimney_cm: [-69.0, 32.0, 0.0]   # top of the chimney in the train model: x (front is -x), up, sideways
+      puffs: 36
+      life: 3.0          # seconds a puff lasts
+      rise: 1.6          # metres per second
+      size: [0.5, 2.4]   # metres across when new and when about to vanish
+      opacity: 0.45
+      color: [0.78, 0.80, 0.86]
     rail_top_cm: 9.0     # height of the rail tops above the track's snap point
     reverse: false

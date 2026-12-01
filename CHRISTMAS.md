@@ -111,7 +111,8 @@ To regenerate after editing the script (also re-renders the previews in `media/c
 | 3 | Glow and night tint | Done |
 | 4 | ArUco tracking: village on the marker | Done, checked on a synthetic marker image; not yet tried on the live webcam |
 | 5 | Motion: train round the track, sleigh and reindeer overhead | Done |
-| 6 | Atmosphere: snow, aurora, moon, train smoke | Not started |
+| 6 | Atmosphere: snow, aurora, moon, train smoke | Done |
+| 7 | Hand interaction | Not started |
 
 ### Done
 
@@ -125,12 +126,16 @@ To regenerate after editing the script (also re-renders the previews in `media/c
 - **Bloom** (`shaders/fullscreen.vs`, `shaders/bloom.fs`). The glowing parts are drawn alone into a quarter-resolution image, with solid objects drawn black so they still hide the glow behind them; that image is blurred and added over the frame, giving each light a soft halo (`bloom_strength`, `bloom_spread`).
 - **Train.** The loop is also kept as a path of straights and arcs, so a distance along it gives a position and heading. The engine, the two carts and the two couplers are separate objects in the model and each is held on the track by two points (its first and last axles), so the train bends round the curves. Wheels roll without slipping. Speed, start piece, direction and the object names are under `track: train:` in the config.
 - **Sleigh.** Santa rides in the sleigh behind three pairs of reindeer on a banked circle above the rooftops. The path rises and falls gently, and each reindeer bobs and nods out of step with the others. Everything is under `sleigh:` in the config. Santa moved from the plaza into the sleigh.
+- **Atmosphere** (`ChristmasScene::drawAtmosphere`). A see-through pass after the solid village: blending on, depth test on, depth writes off, so buildings hide what is behind them but see-through things never hide each other.
+  - **Snow:** 1,400 camera-facing dots, each falling down its own column with a little sway and wrapping back to the top. It is worked out from the clock alone, so a snapshot at a given time always looks the same.
+  - **Train smoke:** puffs left behind at the chimney's position at the moment each was puffed, rising, growing and fading.
+  - **Aurora** (`shaders/aurora.vs`, `shaders/aurora.fs`): three curtains, each a grid bent into a wavy arc in the northern sky by the vertex shader, green at the lower edge fading to violet, with shimmering rays, drawn with additive blending.
+  - **Moon:** the Earth scene's moon model, drawn unlit in the north-west sky; it picks up the bloom halo.
 - **Development aids:** `--no_camera`, `--snapshot_path` and `--camera_image_path`.
 
 ### Still to do
 
 4. **Marker tracking follow-ups.** Try it on the live webcam and tune `camera_fov_deg`; calibrate the camera properly if the estimate isn't good enough; consider a multi-marker board.
-6. **Atmosphere.** Transparent pass (blending on, depth writes off, drawn last), then falling snow, the aurora (swaying curtain ribbons with scrolling noise and additive blending), the moon, and smoke from the train's chimney.
 7. **Hand interaction.** Decide what the hand does once the village sits on the marker.
 
 ## Ideas not yet decided
@@ -139,6 +144,7 @@ To regenerate after editing the script (also re-renders the previews in `media/c
 - Reins or a harness line between the sleigh and the reindeer; they fly in formation but aren't joined.
 - The train slows for a station stop, or whistles as it passes the chapel.
 - A faint green tint on snow and rooftops that pulses with the aurora.
+- Stars in the sky, and snow that settles or swirls when the sleigh passes.
 - Warm light spilling from windows and lamp posts onto the snow around them (the halo is only in the air for now).
 - The pack's decorated tree has no separate glow meshes, so its baubles don't shine. Could pick its lights out by colour, or add fairy lights of our own around it.
 - Soft blob shadows under objects (cheap) instead of real shadow rendering.
@@ -153,6 +159,7 @@ To regenerate after editing the script (also re-renders the previews in `media/c
 - The webcam's field of view is an estimate (55 degrees across the 640 x 480 frame). Is it close enough, or is a proper calibration needed?
 - How big should the village be relative to the marker? It is 1:100 for now: the 60 m ground disc is 60 cm wide on the table, three times the width of the marker.
 - A single marker is lost as soon as a hand or the edge of the frame covers part of it. Worth printing a small board of several markers later?
+- The aurora hangs on the north side, so it is behind the village only when the camera looks from the south (the bottom edge of the marker). Should it ring the whole village instead?
 - Is the skate park staying, or should the rink be the only activity area?
 
 ## Changelog
@@ -161,6 +168,7 @@ To regenerate after editing the script (also re-renders the previews in `media/c
   - macOS port: Apple Vision hand tracking, AVFoundation webcam, Retina fix (branch `macos-port`).
   - Chose the WillowBoxArt pack for characters, sleigh and train; added it locally and credited it.
   - Wrote `tools/blender/generate_village.py` and generated the first set of 16 village assets with preview renders.
+  - Step 6: atmosphere. Falling snow, aurora curtains, the moon, and smoke from the train's chimney.
   - Step 5: motion. The train runs round the loop with its carts steering separately and its wheels turning; the sleigh, Santa and six reindeer circle overhead.
   - Step 3: night look. Moonlit village, darkened and cooled webcam feed, glowing windows, lanterns and fairy lights with a bloom halo.
   - Step 4: ArUco marker tracking. The village sits on the printed marker (`anchor: marker` in `config/christmas.yaml`); `anchor: hand` keeps the old view. Added `--camera_image_path`.

@@ -45,6 +45,7 @@ private:
         Mesh* mesh;
         glm::mat4 model;        // model space -> village space
         glm::mat4 meshModel;    // extra per-mesh transform in model space (spinning wheels)
+        float emissive = 0.0f;  // above 0: drawn unlit at this brightness whatever the mesh is called (the moon)
     };
     std::vector<DrawItem> moving_;
 
@@ -154,6 +155,77 @@ private:
     void setupTrain(const YAML::Node& train);
     void setupSleigh(const YAML::Node& sleigh);
     void updateMotion(float time);
+    glm::mat4 carToVillage(const TrainCar& car, float time) const;
+
+    // --- Atmosphere: everything see-through, drawn after the solid village ---
+    void setupAtmosphere(const YAML::Node& config);
+    void drawAtmosphere(const glm::mat4& view, const glm::mat4& projection,
+                        const glm::mat4& villageToWorld, float time);
+
+    // Moon: a bright textured ball in the sky
+    Model* moonModel_ = nullptr;
+    glm::mat4 moonToVillage_{1.0f};
+    float moonSpinDegPerSec_ = 0.0f;
+    float moonBrightness_ = 0.8f;
+
+    // Camera-facing dots, rebuilt every frame and drawn in one go
+    struct ParticleVertex {
+        glm::vec3 position;     // world space
+        glm::vec2 uv;
+        glm::vec4 color;
+    };
+    std::unique_ptr<Shader> particleShader_;
+    unsigned int particleVao_ = 0;
+    unsigned int particleVbo_ = 0;
+    std::vector<ParticleVertex> particleVertices_;
+    void addParticle(const glm::vec3& worldPos, float worldSize, const glm::vec4& color,
+                     const glm::vec3& right, const glm::vec3& up);
+    void flushParticles(float softness);
+
+    // Snow: each flake falls down its own column and wraps round to the top
+    struct Snowflake {
+        glm::vec2 at;           // metres from the snow's centre
+        float startHeight;      // 0..1 of the fall at time 0
+        float speed;            // metres per second
+        float size;             // metres
+        float phase;
+    };
+    std::vector<Snowflake> snowflakes_;
+    glm::vec2 snowCentre_{0.0f};
+    float snowTop_ = 26.0f;
+    float snowSway_ = 0.5f;
+    float snowOpacity_ = 0.85f;
+    glm::vec3 snowColor_{0.85f, 0.90f, 1.0f};
+
+    // Smoke: puffs left behind by the engine's chimney, rising and thinning
+    bool smokeEnabled_ = false;
+    int smokeCar_ = -1;             // index into trainCars_ of the car with the chimney
+    glm::vec3 chimney_{0.0f};       // model space, cm
+    int smokePuffs_ = 36;
+    float smokeLife_ = 3.0f;        // seconds
+    float smokeRise_ = 1.6f;        // metres per second
+    glm::vec2 smokeSize_{0.5f, 2.4f};   // metres across, new and old
+    float smokeOpacity_ = 0.45f;
+    glm::vec3 smokeColor_{0.78f, 0.80f, 0.86f};
+
+    // Aurora: wavy curtains of light, each an arc of a circle in the sky
+    struct AuroraRibbon {
+        float radius;       // metres
+        float startDeg;
+        float endDeg;
+        float baseHeight;   // metres
+        float height;       // metres
+        float phase;
+    };
+    std::vector<AuroraRibbon> auroraRibbons_;
+    std::unique_ptr<Shader> auroraShader_;
+    unsigned int auroraVao_ = 0;
+    unsigned int auroraVbo_ = 0;
+    int auroraVertexCount_ = 0;
+    glm::vec2 auroraCentre_{0.0f};
+    float auroraStrength_ = 0.5f;
+    glm::vec3 auroraLowColor_{0.20f, 1.0f, 0.55f};
+    glm::vec3 auroraHighColor_{0.55f, 0.30f, 0.95f};
 
     enum class Pass { Colour, GlowOnly };
     void drawInstances(const glm::mat4& villageToWorld, Pass pass);
