@@ -1,0 +1,22 @@
+include/my_mesh.hpp
+  s_7bdbc73c65de27::t_42434524383782 35-36
+include/my_model.hpp
+  s_7bdbc73c65de27::t_42434524383782 23-25,37-45,69-85,99-100,102,105-109,113-119,123,127-130,145-147,154,230-252,255-260,266,268,279,290-291,312-315
+  s_7bdbc73c65de27::t_491bc8e800e3e7 185-188
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "196868e9e4ad4e581a01d70527f0f66052b7c9a3",
+  "prompts": {},
+  "sessions": {
+    "s_7bdbc73c65de27": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "05c6574f-6203-45ea-b059-f9535aac203a",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Michael Millard <michaelmillard14@gmail.com>"
+    }
+  }
+}
