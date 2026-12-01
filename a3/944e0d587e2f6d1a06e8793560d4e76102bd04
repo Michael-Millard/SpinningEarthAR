@@ -1,0 +1,50 @@
+config/christmas.yaml
+  s_7bdbc73c65de27::t_cc4f1a7bb00984 64
+  s_7bdbc73c65de27::t_eff5b73fd9bc39 1-15,25-62,65-74,77-92,94-98,100-101,104-105,107-186
+  s_7bdbc73c65de27::t_491bc8e800e3e7 16-24,63,75-76,93,99,102-103,106
+CMakeLists.txt
+  s_7bdbc73c65de27::t_7d2893c8f277e9 68-69
+README.md
+  s_7bdbc73c65de27::t_66c3f41cc0bed2 82-86
+include/my_christmas_scene.hpp
+  s_7bdbc73c65de27::t_491bc8e800e3e7 25,36,47-51
+  s_7bdbc73c65de27::t_f61a60de1b77c4 1-24,26-35,37-46,52-61
+src/my_cli.cpp
+  s_7bdbc73c65de27::t_626e96f2d79843 37-66,337-341
+include/my_earth_scene.hpp
+  s_7bdbc73c65de27::t_0082852bd133b9 1-26
+include/my_cli.hpp
+  s_7bdbc73c65de27::t_626e96f2d79843 9-17,70-73,131-135
+main.cpp
+  s_7bdbc73c65de27::t_7d2893c8f277e9 11-13,16,25,147-157,168-172,174-179,181-186,188,196-198,202-203,208-209,215,217-218,227-230,232,234,239,243,254,260-274
+config/config.yaml
+  s_7bdbc73c65de27::t_7d2893c8f277e9 3-7
+CHRISTMAS.md
+  s_7bdbc73c65de27::t_a2a363b2d4074b 1-4,6,8,20-39,44-73,75-88,118-129,133-140
+  s_7bdbc73c65de27::t_66c3f41cc0bed2 5,7,9-19,40-43,74,89-117,130-132,141
+src/my_earth_scene.cpp
+  s_7bdbc73c65de27::t_0082852bd133b9 1-114
+shaders/village_shader.fs
+  s_7bdbc73c65de27::t_491bc8e800e3e7 1-29
+include/my_scene.hpp
+  s_7bdbc73c65de27::t_0082852bd133b9 1-25
+src/my_christmas_scene.cpp
+  s_7bdbc73c65de27::t_491bc8e800e3e7 29-34,42-43,45,48-51,57-60,218-228,231-232
+  s_7bdbc73c65de27::t_f61a60de1b77c4 1-28,35-41,44,46-47,52-56,61-217,229-230,233-234
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "a3944e0d587e2f6d1a06e8793560d4e76102bd04",
+  "prompts": {},
+  "sessions": {
+    "s_7bdbc73c65de27": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "05c6574f-6203-45ea-b059-f9535aac203a",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Michael Millard <michaelmillard14@gmail.com>"
+    }
+  }
+}
