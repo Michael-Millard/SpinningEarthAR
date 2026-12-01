@@ -178,6 +178,7 @@ See [CREDITS.md](CREDITS.md) for more:
 3. Thanks to Chenchanchong for the Moon 3D model: https://skfb.ly/pzJGt (licensed under Creative Commons Attribution: http://creativecommons.org/licenses/by/4.0/).
 4. Thanks to Nouman Ahsan for the Hand Detection dataset on which my YOLO models were trained: https://www.kaggle.com/datasets/nomihsa965/hand-detection-dataset-vocyolo-format?resource=download
 5. Thanks to Ultralytics for the YOLOv11 nano and small models.
+6. Christmas assets by WillowBoxArt (Stylized Christmas Pack): https://willowboxart.itch.io/stylized-christmas-asset-pack
 
 # Licence
 MIT License. See [LICENSE](LICENSE) for more.
