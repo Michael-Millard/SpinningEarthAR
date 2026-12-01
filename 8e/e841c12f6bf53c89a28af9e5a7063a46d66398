@@ -1,0 +1,36 @@
+CHRISTMAS.md
+  s_6900d6b425d383::t_91d0b047ae3043 114-115,129-133,147,162,171
+shaders/aurora.fs
+  s_6900d6b425d383::t_2e7ca589a262c1 1-31
+shaders/particle.fs
+  s_6900d6b425d383::t_2e7ca589a262c1 1-16
+config/christmas.yaml
+  s_6900d6b425d383::t_2e7ca589a262c1 170-178,180-204,272-280
+  s_6900d6b425d383::t_3e8bb39437e8b9 179
+include/my_christmas_scene.hpp
+  s_6900d6b425d383::t_3e8bb39437e8b9 48,169
+  s_6900d6b425d383::t_2e7ca589a262c1 158-168,170-228
+shaders/aurora.vs
+  s_6900d6b425d383::t_2e7ca589a262c1 1-37
+shaders/particle.vs
+  s_6900d6b425d383::t_2e7ca589a262c1 1-20
+src/my_christmas_scene.cpp
+  s_6900d6b425d383::t_3e8bb39437e8b9 502,521,817-818,820-821
+  s_6900d6b425d383::t_2e7ca589a262c1 49-52,101,370-405,453,497-501,503-520,522-743,785,787-788
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "8ee841c12f6bf53c89a28af9e5a7063a46d66398",
+  "prompts": {},
+  "sessions": {
+    "s_6900d6b425d383": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "df7af26d-6c83-408d-8645-ba2ea0dfa85f",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Michael Millard <michaelmillard14@gmail.com>"
+    }
+  }
+}
