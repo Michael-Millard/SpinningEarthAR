@@ -181,6 +181,12 @@ private:
     glm::vec3 skyColor_{0.50f, 0.55f, 0.66f};
     glm::vec3 groundColor_{0.30f, 0.31f, 0.36f};
 
+    // Lamp posts light what is around them
+    std::vector<glm::vec3> lampPositions_;  // lantern positions, village space (cm)
+    glm::vec3 lampLightColor_{0.0f};        // colour times strength
+    float lampLightRadius_ = 10.0f;         // metres
+    void setupLampLight(const YAML::Node& lamps);
+
     // Night look: the webcam feed is darkened and cooled, and `*_glow` meshes (windows,
     // lanterns, fairy lights) are drawn unlit and bright with a soft halo (bloom).
     glm::vec3 backgroundTint_{1.0f};

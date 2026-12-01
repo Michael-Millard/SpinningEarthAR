@@ -167,6 +167,46 @@ layout:
   - {model: gift_box_1,  at: [1.6, 3.4],   rot: 200,  scale: 1.8}
   - {model: candy_cane,  at: [-4.3, 0.2],  rot: 90,   scale: 2.0}
 
+  # Piles of presents on the outskirts, outside the track in the gaps between the trees,
+  # each with a snowman and a lamp post to light it
+  - {model: gift_sack, at: [-3.3, 27.2], rot: -38, scale: 1.7}
+  - {model: gift_box_3, at: [-4.4, 27.5], rot: 11, scale: 2.2}
+  - {model: gift_bag_1, at: [-2.6, 27.8], rot: -36, scale: 2.2}
+  - {model: candy_cane, at: [-3.6, 26.3], rot: 14, scale: 2.0}
+  - {model: gift_box_2, at: [-2.8, 26.5], rot: -31, scale: 2.0}
+  - {model: snowman, at: [-1.1, 27.7], rot: 14, scale: 1.5}
+  - {model: lamp_post, at: [-5.8, 27.4], rot: 12}
+  - {model: gift_box_1, at: [-25.9, 9.4], rot: 56, scale: 2.2}
+  - {model: gift_bag_2, at: [-26.0, 10.5], rot: 101, scale: 2.2}
+  - {model: candy_cane, at: [-26.7, 8.8], rot: 62, scale: 2.0}
+  - {model: gift_box_3, at: [-25.0, 9.5], rot: 106, scale: 2.2}
+  - {model: gift_bag_1, at: [-25.4, 8.7], rot: 65, scale: 2.2}
+  - {model: gift_sack, at: [-27.0, 10.0], rot: 111, scale: 1.7}
+  - {model: snowman, at: [-26.9, 7.3], rot: 63, scale: 1.5}
+  - {model: lamp_post, at: [-25.6, 11.9], rot: 65}
+  - {model: gift_box_3, at: [-23.6, -13.7], rot: 137, scale: 2.2}
+  - {model: gift_box_1, at: [-23.5, -14.7], rot: 96, scale: 2.2}
+  - {model: gift_box_3, at: [-24.5, -13.2], rot: 139, scale: 2.2}
+  - {model: gift_bag_2, at: [-22.7, -13.5], rot: 99, scale: 2.2}
+  - {model: candy_cane, at: [-23.2, -12.8], rot: 144, scale: 2.0}
+  - {model: snowman, at: [-25.0, -11.8], rot: 127, scale: 1.5}
+  - {model: lamp_post, at: [-22.9, -16.0], rot: 125}
+  - {model: gift_sack, at: [5.7, -26.9], rot: 150, scale: 1.7}
+  - {model: gift_box_4, at: [4.8, -27.5], rot: -165, scale: 2.2}
+  - {model: gift_bag_2, at: [6.7, -27.2], rot: 156, scale: 2.2}
+  - {model: gift_box_1, at: [5.2, -26.1], rot: -160, scale: 2.2}
+  - {model: gift_box_3, at: [6.1, -26.1], rot: 159, scale: 2.2}
+  - {model: gift_bag_1, at: [5.8, -28.1], rot: -155, scale: 2.2}
+  - {model: snowman, at: [8.0, -26.6], rot: -175, scale: 1.5}
+  - {model: lamp_post, at: [3.5, -27.9], rot: -173}
+  - {model: gift_box_4, at: [27.1, -3.8], rot: -109, scale: 2.2}
+  - {model: gift_sack, at: [27.7, -2.9], rot: -60, scale: 1.7}
+  - {model: gift_box_1, at: [27.5, -4.7], rot: -107, scale: 2.2}
+  - {model: gift_box_4, at: [26.3, -3.3], rot: -57, scale: 2.2}
+  - {model: gift_bag_2, at: [26.3, -4.2], rot: -102, scale: 2.2}
+  - {model: snowman, at: [27.0, -6.1], rot: -91, scale: 1.5}
+  - {model: lamp_post, at: [28.0, -1.5], rot: -93}
+
 # --- Atmosphere -------------------------------------------------------------
 # Distances are in village metres. Remove a block (or set its count/strength to 0) to
 # switch that effect off.
@@ -201,6 +241,15 @@ aurora:
     - {radius: 27.0, start_deg: 15,  end_deg: 165, base_height: 19.0, height: 12.0}
     - {radius: 33.0, start_deg: 40,  end_deg: 185, base_height: 23.0, height: 14.0}
     - {radius: 23.0, start_deg: -10, end_deg: 110, base_height: 26.0, height: 10.0}
+
+# --- Lamp light -------------------------------------------------------------
+# Every lamp post in the layout lights the ground and objects around its lantern.
+lamp_light:
+  models: [lamp_post]
+  height: 3.3            # metres from the base of the post up to the lantern
+  radius: 10.0           # how far the light reaches before it has faded to nothing
+  strength: 0.9          # brightness right beside the lamp
+  color: [1.0, 0.78, 0.45]
 
 # --- Tree lights ------------------------------------------------------------
 # A string of coloured bulbs wound round every tree of the listed models. Each string

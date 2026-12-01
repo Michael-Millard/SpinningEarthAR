@@ -138,6 +138,8 @@ To regenerate after editing the script (also re-renders the previews in `media/c
 - **Sleigh lights.** Four warm lamps down each side of the sleigh, each with a soft pool of light hanging beneath it, and extra warm light on the sleigh, Santa and the reindeer so they stand out against the night. A rope runs from each front corner of the sleigh along its line of reindeer, sagging between them and following each reindeer's gallop, strung with coloured bulbs that blink through the same patterns as the trees. Settings are under `sleigh: lights:` in the config.
 - **Sleigh trail.** About 260 golden sparkles shed from the back of the sleigh. Each one stays where the sleigh was when it was shed, sinks slowly, shrinks and fades over 2.8 seconds, and flickers at its own rate; a few are nearly white. Settings are under `sleigh: trail:`.
 - **Train lights.** Coloured bulbs along both sides of the engine and both carts (placed on the bodywork by ray casts, blinking with the tree patterns), a warm headlamp on the engine's front with a glow thrown ahead, and extra warm light on the train. Settings are under `track: train: lights:`.
+- **Lamp light.** Every lamp post in the layout is now a real light: the village shader takes up to 32 lamp positions and adds warm light that fades smoothly to nothing at a set reach, so the plaza and anything beside a lamp is lit, not just the lantern glowing. Reach, strength and colour are under `lamp_light:` in the config.
+- **Presents on the outskirts.** Five piles of gifts outside the track, in the gaps between the outer pines, each with a snowman and a lamp post beside it.
 - **Video recording** (`include/my_recorder.hpp`, `src/my_recorder.cpp`), for both scenes. The `r` key toggles it; frames are read back from the window and written as H.264 at the webcam's frame rate, repeating or skipping frames so the video plays at real speed.
 - **Development aids:** `--no_camera`, `--snapshot_path`, `--camera_image_path` and `--record_on_start`.
 
@@ -152,7 +154,7 @@ To regenerate after editing the script (also re-renders the previews in `media/c
 - The train slows for a station stop, or whistles as it passes the chapel.
 - A faint green tint on snow and rooftops that pulses with the aurora.
 - Stars in the sky, and snow that settles or swirls when the sleigh passes.
-- Warm light spilling from windows and lamp posts onto the snow around them (the halo is only in the air for now).
+- Warm light spilling from the windows onto the snow outside them (lamp posts do this now; windows only glow).
 - Soft blob shadows under objects (cheap) instead of real shadow rendering.
 - Chimney smoke puffs, a skater on the rink, carol singers by the tree.
 - Gifts dropping from the sleigh as it passes over houses.
@@ -174,6 +176,7 @@ To regenerate after editing the script (also re-renders the previews in `media/c
   - macOS port: Apple Vision hand tracking, AVFoundation webcam, Retina fix (branch `macos-port`).
   - Chose the WillowBoxArt pack for characters, sleigh and train; added it locally and credited it.
   - Wrote `tools/blender/generate_village.py` and generated the first set of 16 village assets with preview renders.
+  - Lamp posts cast real light; five piles of presents with snowmen and lamp posts outside the track.
   - Lit the sleigh: lamps down its sides and ropes of Christmas lights to the reindeer. Then turned those down a little, gave the sleigh a golden glitter trail, and lit the train (side bulbs, headlamp).
   - Blinking Christmas lights on all the pines, and on the big tree, whose star now glows.
   - Video recording with the `r` key.

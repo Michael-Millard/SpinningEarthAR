@@ -130,6 +130,7 @@ ChristmasScene::ChristmasScene(const CLIOptions& options) {
     if (config["layout"]) buildLayout(config["layout"]);
     if (config["track"]) buildTrack(config["track"]);
     if (config["sleigh"]) setupSleigh(config["sleigh"]);
+    if (config["lamp_light"]) setupLampLight(config["lamp_light"]);
     if (config["tree_lights"]) setupTreeLights(config["tree_lights"]);
     if (config["big_tree"]) setupBigTree(config["big_tree"]);
     if (lightColors_.empty()) {
@@ -982,6 +983,29 @@ void ChristmasScene::flushParticles(float softness) {
     particleVertices_.clear();
 }
 
+// Every placed lamp post becomes a small light at the height of its lantern
+void ChristmasScene::setupLampLight(const YAML::Node& lamps) {
+    const int kMaxLamps = 32;   // MAX_LAMPS in the village shader
+    const float height = valueOr(lamps, "height", 3.3f) * kCmPerMetre;
+    lampLightRadius_ = valueOr(lamps, "radius", lampLightRadius_);
+    lampLightColor_ = vec3Or(lamps, "color", glm::vec3(1.0f, 0.78f, 0.45f)) * valueOr(lamps, "strength", 0.9f);
+
+    std::set<Model*> models;
+    if (lamps["models"]) {
+        for (const auto& item : lamps["models"]) {
+            if (Model* model = getModel(item.as<std::string>())) models.insert(model);
+        }
+    }
+    for (const Instance& instance : instances_) {
+        if (!models.count(instance.model)) continue;
+        if (static_cast<int>(lampPositions_.size()) >= kMaxLamps) {
+            std::cout << "Christmas scene: more than " << kMaxLamps << " lamp posts; the extra ones glow but cast no light" << std::endl;
+            break;
+        }
+        lampPositions_.push_back(glm::vec3(instance.transform * glm::vec4(0.0f, height, 0.0f, 1.0f)));
+    }
+}
+
 // Winds a string of bulbs round every placed tree of the listed models
 void ChristmasScene::setupTreeLights(const YAML::Node& lights) {
     const float kTwoPi = 6.28318530718f;
@@ -1385,6 +1409,15 @@ void ChristmasScene::render(const FrameContext& frame) {
     shader_->setVec3("lightColor", lightColor_);
     shader_->setVec3("skyColor", skyColor_);
     shader_->setVec3("groundColor", groundColor_);
+
+    // Lamp posts, in world space like the rest of the lighting
+    shader_->setInt("lampCount", static_cast<int>(lampPositions_.size()));
+    shader_->setVec3("lampColor", lampLightColor_);
+    shader_->setFloat("lampRadius", lampLightRadius_ * kCmPerMetre * glm::length(glm::vec3(villageToWorld[0])));
+    for (size_t i = 0; i < lampPositions_.size(); ++i) {
+        shader_->setVec3("lampPos[" + std::to_string(i) + "]",
+            glm::vec3(villageToWorld * glm::vec4(lampPositions_[i], 1.0f)));
+    }
 
     drawInstances(villageToWorld, Pass::Colour);
     drawAtmosphere(view, projection, villageToWorld, frame.elapsedTime);
