@@ -1,0 +1,25 @@
+src/my_christmas_scene.cpp
+  s_6900d6b425d383::t_3a5f519db60563 3,96,197-198,223-239,260,268-338,340-365,367-469,475-476,541-547
+CHRISTMAS.md
+  s_6900d6b425d383::t_4f59ba73827982 55,113,126-127,139-140,164
+config/christmas.yaml
+  s_6900d6b425d383::t_3a5f519db60563 170-193,232-236
+include/my_christmas_scene.hpp
+  s_6900d6b425d383::t_3a5f519db60563 43-107,154-156
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "60ca469ed047a1b8908117dc20c0a8053086f837",
+  "prompts": {},
+  "sessions": {
+    "s_6900d6b425d383": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "df7af26d-6c83-408d-8645-ba2ea0dfa85f",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Michael Millard <michaelmillard14@gmail.com>"
+    }
+  }
+}
