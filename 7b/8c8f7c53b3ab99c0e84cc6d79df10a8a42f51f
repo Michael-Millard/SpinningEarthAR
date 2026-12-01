@@ -1,0 +1,41 @@
+include/my_marker.hpp
+  s_6900d6b425d383::t_15caa0748009c2 1-50
+src/my_marker.cpp
+  s_6900d6b425d383::t_538290ce31a063 1-214
+CHRISTMAS.md
+  s_6900d6b425d383::t_fd1e76d5360a43 12,16-17,20-33,111,122-123,128,146-148,158
+README.md
+  s_6900d6b425d383::t_fd1e76d5360a43 43,85
+CMakeLists.txt
+  s_6900d6b425d383::t_3c536d14a51555 41-43,45,51-63,81
+config/christmas.yaml
+  s_6900d6b425d383::t_ae2a35eba8232c 8-27
+include/my_christmas_scene.hpp
+  s_6900d6b425d383::t_a9788d82a9da74 5,20-22,51-54,65
+include/my_cli.hpp
+  s_6900d6b425d383::t_fc230fa9f066bf 15,135
+include/my_scene.hpp
+  s_6900d6b425d383::t_ac498fb28bf509 5,15,19
+main.cpp
+  s_6900d6b425d383::t_c7d3f67a911519 26,175-183,228-229,231
+src/my_christmas_scene.cpp
+  s_6900d6b425d383::t_9ee7056d4469bb 62-68,87-120,251-272,278-279
+src/my_cli.cpp
+  s_6900d6b425d383::t_a03e9b576820cb 51-56,346
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "7b8c8f7c53b3ab99c0e84cc6d79df10a8a42f51f",
+  "prompts": {},
+  "sessions": {
+    "s_6900d6b425d383": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "df7af26d-6c83-408d-8645-ba2ea0dfa85f",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Michael Millard <michaelmillard14@gmail.com>"
+    }
+  }
+}
