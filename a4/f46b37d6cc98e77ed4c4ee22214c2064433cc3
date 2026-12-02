@@ -1,0 +1,25 @@
+src/my_cli.cpp
+  s_6900d6b425d383::t_31a2d8c1b627b8 81-90,369
+README.md
+  s_6900d6b425d383::t_31a2d8c1b627b8 90
+include/my_cli.hpp
+  s_6900d6b425d383::t_31a2d8c1b627b8 18,146
+main.cpp
+  s_6900d6b425d383::t_31a2d8c1b627b8 227-231
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "a4f46b37d6cc98e77ed4c4ee22214c2064433cc3",
+  "prompts": {},
+  "sessions": {
+    "s_6900d6b425d383": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "df7af26d-6c83-408d-8645-ba2ea0dfa85f",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Michael Millard <michaelmillard14@gmail.com>"
+    }
+  }
+}
