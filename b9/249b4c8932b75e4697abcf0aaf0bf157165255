@@ -1,0 +1,31 @@
+include/christmas/snow_globe.hpp
+  s_6900d6b425d383::t_f1494b0e104508 1-54
+include/my_christmas_scene.hpp
+  s_6900d6b425d383::t_f1494b0e104508 10,15,214,294
+CMakeLists.txt
+  s_6900d6b425d383::t_f1494b0e104508 85,89
+include/christmas/bloom.hpp
+  s_6900d6b425d383::t_f1494b0e104508 1-49
+src/christmas/bloom.cpp
+  s_6900d6b425d383::t_f1494b0e104508 1-124
+src/christmas/snow_globe.cpp
+  s_6900d6b425d383::t_f1494b0e104508 1-113
+src/my_christmas_scene.cpp
+  s_6900d6b425d383::t_f1494b0e104508 40,53,947,1267,1309-1310,1336-1338,1340-1353
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "b9249b4c8932b75e4697abcf0aaf0bf157165255",
+  "prompts": {},
+  "sessions": {
+    "s_6900d6b425d383": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "df7af26d-6c83-408d-8645-ba2ea0dfa85f",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Michael Millard <michaelmillard14@gmail.com>"
+    }
+  }
+}
