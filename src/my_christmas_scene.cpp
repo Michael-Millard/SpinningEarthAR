@@ -76,7 +76,10 @@ ChristmasScene::ChristmasScene(const CLIOptions& options) {
 
     const bool needParticles = !snow_.empty() || train_.hasSmoke() || train_.hasLights() || !pineLights_.empty()
         || sleigh_.hasLights() || sleigh_.hasTrail() || shootingStar_.enabled();
-    if (needParticles) particles_ = std::make_unique<ParticleBatch>();
+    if (needParticles) {
+        particles_ = std::make_unique<ParticleBatch>();
+        particles_->setMinPixels(valueOr(config, "particle_min_pixels", 3.0f));
+    }
 
     if (models_.missingCount() > 0) {
         std::cout << "Christmas scene: " << models_.missingCount() << " model file(s) not found and skipped.\n"

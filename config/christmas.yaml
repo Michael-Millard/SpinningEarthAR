@@ -54,6 +54,9 @@ background_saturation: 0.6
 glow_brightness: 1.25                # 1 draws them in their own colours; higher is brighter
 bloom_strength: 1.8                  # soft halo around them; 0 turns it off
 bloom_spread: 1.6                    # how far the halo reaches
+# Snowflakes, fairy lights and sparkles smaller than this many pixels across are drawn
+# this size and fainter instead, so that tiny ones don't flicker as they move. 0 turns it off.
+particle_min_pixels: 3.0
 
 # --- Models -----------------------------------------------------------------
 # Generated village assets are found by name in this folder (<name>.obj).

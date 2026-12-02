@@ -23,6 +23,7 @@ struct CLIOptions {
 
     // Screen params
     unsigned int screenWidth{640};
+    int msaaSamples{4};                 // Anti-aliasing: samples per pixel for smooth edges (0 or 1 turns it off)
     unsigned int screenHeight{480};
 
     // Camera params
@@ -82,6 +83,7 @@ struct CLIOptions {
 
         // Screen params
         if (config["screen_width"]) screenWidth = config["screen_width"].as<unsigned int>();
+        if (config["msaa_samples"]) msaaSamples = config["msaa_samples"].as<int>();
         if (config["screen_height"]) screenHeight = config["screen_height"].as<unsigned int>();
 
         // Camera params
@@ -146,6 +148,7 @@ struct CLIOptions {
 //   --fixed_time <float>
 //   --record_dir <string>
 //   --record_on_start
+//   --msaa_samples <int>
 //   --screen_width <int>
 //   --screen_height <int>
 //   --webcam_name <string>

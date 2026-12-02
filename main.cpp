@@ -36,7 +36,7 @@ void processUserInput(GLFWwindow* window);
 int screenWidth;
 int screenHeight;
 
-int setupGLFW(GLFWwindow** window) {
+int setupGLFW(GLFWwindow** window, int msaaSamples) {
     // glfw init and configure
     glfwInit();
     glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
@@ -47,6 +47,8 @@ int setupGLFW(GLFWwindow** window) {
     glfwWindowHint(GLFW_OPENGL_FORWARD_COMPAT, GL_TRUE);
 #endif
     glfwWindowHint(GLFW_DECORATED, GLFW_TRUE); 
+    // Anti-aliasing: each pixel keeps several coverage samples, which smooths edges
+    glfwWindowHint(GLFW_SAMPLES, msaaSamples > 1 ? msaaSamples : 0);
 
     // glfw window creation
     GLFWwindow* glfw_window = glfwCreateWindow(
@@ -80,6 +82,9 @@ int setupGLFW(GLFWwindow** window) {
     glEnable(GL_DEPTH_TEST);    // Depth-testing
     glDepthFunc(GL_LESS);       // Smaller value as "closer" for depth-testing
     glEnable(GL_CULL_FACE);     // Cull back faces to reduce fragment work
+    if (msaaSamples > 1) {
+        glEnable(GL_MULTISAMPLE);
+    }
     glCullFace(GL_BACK);    
     glFrontFace(GL_CCW);
 
@@ -141,7 +146,7 @@ int main(int argc, char** argv) {
 
     // Window
     GLFWwindow* window = nullptr;
-    if (setupGLFW(&window) != 0) {
+    if (setupGLFW(&window, options.msaaSamples) != 0) {
         std::cerr << "Failed to setup GLFW. Exiting.\n";
         return -1;
     }

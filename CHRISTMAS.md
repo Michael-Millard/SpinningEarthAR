@@ -182,6 +182,7 @@ Where everything is depends only on the clock, so `--fixed_time <seconds>` with 
 - **Snow globe.** The whole village sits inside a glass sphere on a wooden base with gold bands. The glass (`shaders/globe.vs`, `shaders/globe.fs`) is nearly invisible looking straight through, brightens towards the edge of the sphere, and carries two soft reflections so it reads as glass. It is drawn last, over everything inside. The village is lifted by the height of the base so the base stands on the table. The globe is a tight dome over the village: 63 m across at its widest and 39 m tall, a little more than a hemisphere. To fit inside, the moon and the aurora were brought lower and closer to the middle, and snow and shooting stars are cut off at the glass. Settings are under `snow_globe:` in the config; removing the block gives the open village back.
 - **Video recording** (`include/my_recorder.hpp`, `src/my_recorder.cpp`), for both scenes. The `r` key toggles it; frames are read back from the window and written as H.264 at the webcam's frame rate, repeating or skipping frames so the video plays at real speed.
 - **Idle view.** With `anchor: marker`, whenever the marker isn't in sight (before it is first found, after it is lost, or with `--no_camera`) the village is shown in the middle of the screen, tipped 30 degrees towards the camera and turning once a minute about its own axis. It jumps onto the marker as soon as the marker is detected. Before this, nothing was drawn until the marker was found. Settings: `tilt_deg`, `spin_deg_per_sec`, `units_per_metre` and `idle_centre_height`.
+- **Smoother rendering.** The window is anti-aliased (4 samples per pixel, `msaa_samples` in `config/config.yaml` or `--msaa_samples`; applies to both scenes), which smooths the edges of buildings, poles and track. Snowflakes, fairy lights and sparkles are never drawn smaller than 3 pixels across (`particle_min_pixels` in `config/christmas.yaml`): a smaller one is drawn at 3 pixels and fainter by as much as it was enlarged, so it stays steady as it moves without getting brighter. The same rule applies inside the bloom pass, where the image is a quarter of the size, so small lights get a steadier halo.
 - **Development aids:** `--no_camera`, `--snapshot_path`, `--camera_image_path`, `--record_on_start` and `--fixed_time` (freezes the scene's clock so a snapshot can be repeated exactly).
 
 ### Still to do
@@ -218,6 +219,7 @@ Where everything is depends only on the clock, so `--fixed_time <seconds>` with 
   - Split `ChristmasScene` (1,800 lines) into one class per part of the village under `include/christmas/` and `src/christmas/`; see "Code layout". No change in behaviour: snapshots before and after are identical.
   - Added `--fixed_time` for repeatable snapshots.
   - Idle view: the village turns slowly mid-screen until the marker is detected.
+  - Smoother rendering: anti-aliased edges and a minimum on-screen size for particles.
 - **2026-12-01**
   - A shooting star every 10 seconds.
   - Aurora made bigger (four taller, wider curtains); shooting stars kept high and made thinner.

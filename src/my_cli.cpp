@@ -88,6 +88,16 @@ CLIOptions parseCli(int argc, char** argv) {
             } else {
                 std::cerr << "Missing value for --fixed_time\n";
             }
+        } else if (isFlag(a, "--msaa_samples", "--msaa")) {
+            if (i + 1 < args.size()) {
+                try {
+                    opts.msaaSamples = std::stoi(args[++i]);
+                } catch (...) {
+                    std::cerr << "Invalid integer for --msaa_samples\n";
+                }
+            } else {
+                std::cerr << "Missing value for --msaa_samples\n";
+            }
         } else if (isFlag(a, "--screen_width", "--width")) {
             if (i + 1 < args.size()) {
                 try {
@@ -369,6 +379,7 @@ void printHelp(const char* prog) {
         << "  --fixed_time <float>                      Hold the scene's clock at this many seconds, for repeatable snapshots\n"
         << "  --webcam_name <string>                    Name of the webcam (default: Webcam)\n"
         << "  --device_name <string>                    Device name (default: /dev/video0)\n"
+        << "  --msaa_samples <int>                      Anti-aliasing samples per pixel; 0 turns it off (default: 4)\n"
         << "  --screen_width <int>                      Screen width (default: 640)\n"
         << "  --screen_height <int>                     Screen height (default: 480)\n"
         << "  --fps <int>                               Frames per second (default: 60)\n"
