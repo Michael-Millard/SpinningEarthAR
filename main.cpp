@@ -224,6 +224,11 @@ int main(int argc, char** argv) {
         frame.deltaTime = currentTime - prevFrame;
         frame.elapsedTime += frame.deltaTime;
         prevFrame = currentTime;
+        if (options.fixedTime >= 0.0f) {
+            // Frozen clock: every frame is the same moment, so a snapshot can be repeated exactly
+            frame.deltaTime = 0.0f;
+            frame.elapsedTime = options.fixedTime;
+        }
 
         // Process user input
         processUserInput(window);

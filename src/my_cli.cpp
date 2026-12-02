@@ -78,6 +78,16 @@ CLIOptions parseCli(int argc, char** argv) {
             } else {
                 std::cerr << "Missing value for --snapshot_after\n";
             }
+        } else if (isFlag(a, "--fixed_time", "--fixed-time")) {
+            if (i + 1 < args.size()) {
+                try {
+                    opts.fixedTime = std::stof(args[++i]);
+                } catch (...) {
+                    std::cerr << "Invalid float for --fixed_time\n";
+                }
+            } else {
+                std::cerr << "Missing value for --fixed_time\n";
+            }
         } else if (isFlag(a, "--screen_width", "--width")) {
             if (i + 1 < args.size()) {
                 try {
@@ -356,6 +366,7 @@ void printHelp(const char* prog) {
         << "  --record_dir <string>                     Folder for videos recorded with the 'r' key (default: recordings)\n"
         << "  --record_on_start                         Start recording straight away\n"
         << "  --snapshot_after <float>                  Seconds to wait before the snapshot (default: 1.0)\n"
+        << "  --fixed_time <float>                      Hold the scene's clock at this many seconds, for repeatable snapshots\n"
         << "  --webcam_name <string>                    Name of the webcam (default: Webcam)\n"
         << "  --device_name <string>                    Device name (default: /dev/video0)\n"
         << "  --screen_width <int>                      Screen width (default: 640)\n"

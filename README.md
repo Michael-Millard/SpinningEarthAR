@@ -87,6 +87,7 @@ The defaults in config.yaml are pretty good. You shouldn't need to modify parame
 - `--record_dir <string>`: Folder for videos recorded with the `r` key (default: recordings).
 - `--record_on_start`: Start recording straight away.
 - `--snapshot_after <float>`: Seconds to wait before the snapshot (default: 1.0).
+- `--fixed_time <float>`: Hold the scene's clock at this many seconds, so a snapshot can be repeated exactly.
 - `--webcam_name <string>`: Name of the webcam (default: Webcam).
 - `--device_name <string>`: Device name (default: /dev/video0).
 - `--screen_width <int>`: Screen width (default: 640).
