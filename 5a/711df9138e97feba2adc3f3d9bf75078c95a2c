@@ -1,0 +1,31 @@
+src/christmas/fairy_lights.cpp
+  s_6900d6b425d383::t_7ea4907e871cb0 79-161
+CMakeLists.txt
+  s_6900d6b425d383::t_429d7d7ca73bef 85
+src/my_christmas_scene.cpp
+  s_6900d6b425d383::t_429d7d7ca73bef 58-62,135,212,330,379,503,507
+include/christmas/fairy_lights.hpp
+  s_6900d6b425d383::t_7ea4907e871cb0 43-63
+include/christmas/big_tree.hpp
+  s_6900d6b425d383::t_7ea4907e871cb0 1-43
+include/my_christmas_scene.hpp
+  s_6900d6b425d383::t_429d7d7ca73bef 10,114-116
+src/christmas/big_tree.cpp
+  s_6900d6b425d383::t_7ea4907e871cb0 1-128
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "5a711df9138e97feba2adc3f3d9bf75078c95a2c",
+  "prompts": {},
+  "sessions": {
+    "s_6900d6b425d383": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "df7af26d-6c83-408d-8645-ba2ea0dfa85f",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Michael Millard <michaelmillard14@gmail.com>"
+    }
+  }
+}
