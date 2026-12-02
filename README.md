@@ -87,6 +87,7 @@ The defaults in config.yaml are pretty good. You shouldn't need to modify parame
 - `--record_dir <string>`: Folder for videos recorded with the `r` key (default: recordings).
 - `--record_on_start`: Start recording straight away.
 - `--snapshot_after <float>`: Seconds to wait before the snapshot (default: 1.0).
+- `--fixed_time <float>`: Hold the scene's clock at this many seconds, so a snapshot can be repeated exactly.
 - `--webcam_name <string>`: Name of the webcam (default: Webcam).
 - `--device_name <string>`: Device name (default: /dev/video0).
 - `--screen_width <int>`: Screen width (default: 640).
@@ -122,10 +123,12 @@ SpinningEarthAR/
 ├── build/              # Build directory for compiled files
 ├── config/             # Config YAML files
 ├── include/            # Header files for the project
+│   └── christmas/      # One header per part of the Christmas village (train, sleigh, snow...)
 ├── media/              # Media files like demo videos and images
 ├── onnx_models/        # YOLO hand detection models in ONNX format
 ├── shaders/            # Shader files for OpenGL rendering
 ├── src/                # Source files for the project
+│   └── christmas/      # Their implementations
 ├── textures/           # Texture files for 3D models
 ├── CMakeLists.txt      # CMake configuration file
 ├── CREDITS.md          # Credits for third-party assets and models

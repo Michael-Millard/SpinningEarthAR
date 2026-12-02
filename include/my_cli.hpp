@@ -15,6 +15,7 @@ struct CLIOptions {
     std::string cameraImagePath{};      // If set, use this still image in place of the webcam (no hand tracking)
     std::string snapshotPath{};         // If set, save one frame to this image file and exit
     float snapshotAfter{1.0f};          // Seconds to wait before taking the snapshot
+    float fixedTime{-1.0f};             // If 0 or more, hold the scene's clock at this many seconds (repeatable snapshots)
 
     // Video recording (press 'r' to start and stop)
     std::string recordDir{"recordings"};    // Folder the videos are saved in
@@ -142,6 +143,7 @@ struct CLIOptions {
 //   --camera_image_path <string>
 //   --snapshot_path <string>
 //   --snapshot_after <float>
+//   --fixed_time <float>
 //   --record_dir <string>
 //   --record_on_start
 //   --screen_width <int>

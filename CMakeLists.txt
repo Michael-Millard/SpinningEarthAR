@@ -82,6 +82,21 @@ target_sources(MillSpinningGlobe PRIVATE
     src/my_recorder.cpp
     src/my_earth_scene.cpp
     src/my_christmas_scene.cpp
+    src/christmas/aurora.cpp
+    src/christmas/big_tree.cpp
+    src/christmas/bloom.cpp
+    src/christmas/common.cpp
+    src/christmas/fairy_lights.cpp
+    src/christmas/models.cpp
+    src/christmas/moon.cpp
+    src/christmas/particles.cpp
+    src/christmas/shooting_star.cpp
+    src/christmas/skaters.cpp
+    src/christmas/sleigh.cpp
+    src/christmas/snow.cpp
+    src/christmas/snow_globe.cpp
+    src/christmas/track.cpp
+    src/christmas/train.cpp
 )
 
 # Hand tracking backend
