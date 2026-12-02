@@ -1,0 +1,31 @@
+src/christmas/sleigh.cpp
+  s_6900d6b425d383::t_aa3efafd1df3e1 1-256
+CMakeLists.txt
+  s_6900d6b425d383::t_6162cecd6b5c98 89-90
+src/my_christmas_scene.cpp
+  s_6900d6b425d383::t_6162cecd6b5c98 54-55,129-130,226,527,579-580
+include/christmas/sleigh.hpp
+  s_6900d6b425d383::t_aa3efafd1df3e1 1-94
+src/christmas/skaters.cpp
+  s_6900d6b425d383::t_aa3efafd1df3e1 1-93
+include/my_christmas_scene.hpp
+  s_6900d6b425d383::t_6162cecd6b5c98 15-16,59-60
+include/christmas/skaters.hpp
+  s_6900d6b425d383::t_aa3efafd1df3e1 1-48
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "3e5fa29f322823f677cde632a89e6127c308fcd3",
+  "prompts": {},
+  "sessions": {
+    "s_6900d6b425d383": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "df7af26d-6c83-408d-8645-ba2ea0dfa85f",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Michael Millard <michaelmillard14@gmail.com>"
+    }
+  }
+}
