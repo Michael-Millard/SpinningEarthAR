@@ -6,9 +6,10 @@
 # rot = atan2(-x, y).
 
 # --- Anchor -----------------------------------------------------------------
-# marker: the village sits on a printed ArUco marker lying on the table.
-# hand:   the village follows your palm (see "Hand view" below).
-# Without a webcam (--no_camera) the hand view is always used.
+# marker: the village sits on a printed ArUco marker lying on the table. Until the marker
+#         is found, and whenever it is out of sight, the idle view is shown instead: the
+#         village in the middle of the screen, tipped towards the camera, slowly turning.
+# hand:   the village follows your palm, tipped and turning in the same way.
 anchor: marker
 
 marker:
@@ -22,13 +23,16 @@ marker:
   smoothing_seconds: 0.08    # steadies the pose; higher is calmer but lags more, 0 is off
   hold_seconds: 0.4          # keep drawing this long after the marker drops out of view
 
-# --- Hand view --------------------------------------------------------------
-# With `anchor: hand` the village follows the hand, tipped towards the camera and
-# slowly spinning.
+# --- Idle and hand views ----------------------------------------------------
+# How the village looks when it isn't on the marker.
 units_per_metre: 0.2         # world units per metre of village (overall size on screen)
-tilt_deg: 30.0
-spin_deg_per_sec: 6.0
+tilt_deg: 30.0               # how far it is tipped towards the camera
+spin_deg_per_sec: 6.0        # one turn a minute
 spin_start_deg: 0.0
+# Idle view only: how high up the village (metres above its foot, the bottom of the globe's
+# base) the point that sits mid-screen is. Raise it to move the village down the screen.
+# Set by eye: the near edge of the base looms large, so this is well below half way up.
+idle_centre_height: 9.5
 
 # --- Lighting ---------------------------------------------------------------
 # Directions are in village space: x east, y up, z south. Colours are RGB, 0 to 1.

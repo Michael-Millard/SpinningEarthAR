@@ -31,7 +31,8 @@ namespace YAML { class Node; }
 // with a train, a sleigh, skaters, fairy lights and weather.
 //
 // The village either sits on a printed ArUco marker (`anchor: marker`) or follows the hand
-// (`anchor: hand`). Without a webcam frame it always uses the hand-following view.
+// (`anchor: hand`). With `anchor: marker`, whenever the marker isn't in sight (or there is
+// no webcam) it shows the idle view instead: mid-screen, tipped towards the camera, turning.
 //
 // This class places the village, lights it and runs the drawing passes. Each thing in the
 // village is a class of its own under include/christmas/, which reads its own block of the
@@ -65,11 +66,12 @@ private:
     christmas::ModelLibrary models_;
 
     // --- Where the village is ---
-    // Hand view
+    // Idle and hand views
     float unitsPerMetre_ = 0.3f;        // world units per metre of village
     float tiltDeg_ = 25.0f;             // tips the village towards the camera
     float spinDegPerSec_ = 6.0f;
     float spinDeg_ = 0.0f;
+    float idleCentreHeight_ = 0.0f;     // idle view: metres above the village's foot of the point placed mid-screen
     // Marker view
     std::unique_ptr<MarkerTracker> markerTracker_;  // null when anchored to the hand
     glm::mat4 villageToMarker_{1.0f};               // village space (cm) -> marker space (m)

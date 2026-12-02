@@ -35,6 +35,7 @@ ChristmasScene::ChristmasScene(const CLIOptions& options) {
     tiltDeg_ = valueOr(config, "tilt_deg", tiltDeg_);
     spinDegPerSec_ = valueOr(config, "spin_deg_per_sec", spinDegPerSec_);
     spinDeg_ = valueOr(config, "spin_start_deg", 0.0f);
+    idleCentreHeight_ = valueOr(config, "idle_centre_height", idleCentreHeight_);
     lightDirection_ = vec3Or(config, "light_direction", lightDirection_);
     lightColor_ = vec3Or(config, "light_color", lightColor_);
     skyColor_ = vec3Or(config, "sky_color", skyColor_);
@@ -168,23 +169,27 @@ void ChristmasScene::render(const FrameContext& frame) {
     glm::mat4 projection = frame.projection;
     glm::mat4 villageToWorld;
 
-    if (markerTracker_ && frame.cameraFrame) {
-        // On the marker: the world is marker space, seen through the real camera's lens.
-        // Nothing is drawn while the marker is out of view.
-        if (!markerTracker_->update(*frame.cameraFrame, frame.deltaTime)) {
-            return;
-        }
+    const bool onMarker = markerTracker_ && frame.cameraFrame
+        && markerTracker_->update(*frame.cameraFrame, frame.deltaTime);
+    if (onMarker) {
+        // On the marker: the world is marker space, seen through the real camera's lens
         view = markerTracker_->view();
         projection = markerTracker_->projection(0.02f, 50.0f);
         villageToWorld = villageToMarker_;
     } else {
-        // Following the hand (or no webcam): scale down, spin, tip towards the camera,
-        // move to the anchor
+        // Scaled down, tipped towards the camera and slowly turning about its own axis
         spinDeg_ = std::fmod(spinDeg_ + spinDegPerSec_ * frame.deltaTime, 360.0f);
-        villageToWorld = glm::translate(glm::mat4(1.0f), frame.anchorPos)
-            * glm::rotate(glm::mat4(1.0f), glm::radians(tiltDeg_), glm::vec3(1.0f, 0.0f, 0.0f))
+        const glm::mat4 tipped = glm::rotate(glm::mat4(1.0f), glm::radians(tiltDeg_), glm::vec3(1.0f, 0.0f, 0.0f))
             * rotateY(spinDeg_)
             * glm::scale(glm::mat4(1.0f), glm::vec3(unitsPerMetre_ / kCmPerMetre));
+        if (markerTracker_) {
+            // Idle view, until the marker is found: in the middle of the screen (the world's
+            // origin), turning on the spot
+            villageToWorld = tipped * glm::translate(glm::mat4(1.0f), glm::vec3(0.0f, -idleCentreHeight_ * kCmPerMetre, 0.0f));
+        } else {
+            // Following the hand
+            villageToWorld = glm::translate(glm::mat4(1.0f), frame.anchorPos) * tipped;
+        }
     }
 
     // In a snow globe the village stands on the globe's base
