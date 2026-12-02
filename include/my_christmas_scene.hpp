@@ -13,6 +13,8 @@
 #include <christmas/models.hpp>
 #include <christmas/particles.hpp>
 #include <christmas/snow_globe.hpp>
+#include <christmas/track.hpp>
+#include <christmas/train.hpp>
 
 #include <map>
 #include <memory>
@@ -49,56 +51,8 @@ private:
     // Everything that moves or changes, placed afresh every frame by updateMotion()
     std::vector<DrawItem> moving_;
 
-    // --- Train ---
-    // The loop as a chain of straights and arcs in the track kit's own space (cm), so
-    // a distance along the loop can be turned into a position and heading.
-    struct TrackSegment {
-        glm::vec3 start{0.0f};
-        float heading = 0.0f;       // degrees at the start; h points along (cos h, 0, sin h)
-        float length = 0.0f;
-        float radius = 0.0f;        // 0 for a straight; positive turns towards +Z
-        float startDistance = 0.0f; // distance along the loop where this segment begins
-    };
-    std::vector<TrackSegment> trackPath_;
-    float trackLength_ = 0.0f;
-    glm::mat4 trackToVillage_{1.0f};
-    void sampleTrack(float distance, glm::vec3& position, float& headingDeg) const;
-
-    // The train model is several objects. Each car (and each coupler) is steered on its own
-    // from two points along its length, so the train bends round the curves.
-    struct TrainWheel {
-        Mesh* mesh;
-        glm::vec3 centre;       // axle, in model space
-        float radius;
-    };
-    struct TrainCar {
-        std::vector<Mesh*> body;
-        std::vector<TrainWheel> wheels;
-        float frontX = 0.0f;    // the two points that are held on the track (model X, cm)
-        float rearX = 0.0f;
-        glm::vec3 boundsMin{0.0f};
-        glm::vec3 boundsMax{0.0f};
-        std::vector<glm::vec3> bulbs;   // Christmas lights along both sides (model space, cm)
-    };
-    std::vector<TrainCar> trainCars_;
-    float trainSpeed_ = 0.0f;       // kit cm per second along the loop
-    float trainStart_ = 0.0f;       // kit cm along the loop at time 0
-    float trainDirection_ = 1.0f;   // -1 runs the loop the other way
-    float railTop_ = 9.0f;
-
-    // Train lights: coloured bulbs along the sides of each car, a headlamp on the engine,
-    // and some warm light on the train itself
-    bool trainLights_ = false;
-    glm::vec3 trainSelfLight_{0.0f};
-    float trainBulbSize_ = 0.18f;           // metres
-    bool haveHeadlamp_ = false;
-    glm::vec3 headlamp_{0.0f};              // engine model space, cm
-    glm::vec3 headlampColor_{1.0f, 0.85f, 0.55f};
-    float headlampBrightness_ = 1.6f;
-    float headlampSize_ = 0.45f;            // metres
-    float headlampBeam_ = 0.25f;            // strength of the glow thrown ahead of the engine
-    void setupTrainLights(const YAML::Node& lights);
-    void buildTrainLights(const glm::mat4& villageToWorld, const glm::vec3& right, const glm::vec3& up, float time);
+    christmas::Track track_;
+    christmas::Train train_;
 
     // --- Sleigh ---
     // The sleigh, Santa and the reindeer fly a banked circle above the village. Each one
@@ -215,11 +169,8 @@ private:
 
     void setupMarker(const YAML::Node& marker);
     void buildLayout(const YAML::Node& layout);
-    void buildTrack(const YAML::Node& track);
-    void setupTrain(const YAML::Node& train);
     void setupSleigh(const YAML::Node& sleigh);
     void updateMotion(float time);
-    glm::mat4 carToVillage(const TrainCar& car, float time) const;
 
     // --- Atmosphere: everything see-through, drawn after the solid village ---
     void setupAtmosphere(const YAML::Node& config);
@@ -279,17 +230,6 @@ private:
     float snowSway_ = 0.5f;
     float snowOpacity_ = 0.85f;
     glm::vec3 snowColor_{0.85f, 0.90f, 1.0f};
-
-    // Smoke: puffs left behind by the engine's chimney, rising and thinning
-    bool smokeEnabled_ = false;
-    int smokeCar_ = -1;             // index into trainCars_ of the car with the chimney
-    glm::vec3 chimney_{0.0f};       // model space, cm
-    int smokePuffs_ = 36;
-    float smokeLife_ = 3.0f;        // seconds
-    float smokeRise_ = 1.6f;        // metres per second
-    glm::vec2 smokeSize_{0.5f, 2.4f};   // metres across, new and old
-    float smokeOpacity_ = 0.45f;
-    glm::vec3 smokeColor_{0.78f, 0.80f, 0.86f};
 
     christmas::SnowGlobe globe_;
 

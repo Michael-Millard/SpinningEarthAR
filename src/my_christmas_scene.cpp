@@ -47,7 +47,10 @@ ChristmasScene::ChristmasScene(const CLIOptions& options) {
     }
 
     if (config["layout"]) buildLayout(config["layout"]);
-    if (config["track"]) buildTrack(config["track"]);
+    if (config["track"]) {
+        track_.setup(config["track"], models_, instances_);
+        if (config["track"]["train"]) train_.setup(config["track"]["train"], track_, models_);
+    }
     if (config["sleigh"]) setupSleigh(config["sleigh"]);
     if (config["skaters"]) setupSkaters(config["skaters"]);
     if (config["snow_globe"]) globe_.setup(config["snow_globe"], models_, instances_);
@@ -115,306 +118,6 @@ void ChristmasScene::buildLayout(const YAML::Node& layout) {
             * glm::scale(glm::mat4(1.0f), glm::vec3(scale));
         instances_.push_back({model, transform});
     }
-}
-
-// Lays track pieces end to end. Each piece starts at its own origin heading along +X and
-// says where it ends (`end` in cm, `heading` change in degrees, positive turning towards +Z),
-// which is the connection data the WillowBoxArt track kit ships with.
-void ChristmasScene::buildTrack(const YAML::Node& track) {
-    struct Piece { std::string path; glm::vec2 end{0.0f}; float heading = 0.0f; };
-    trackPath_.clear();
-    trackLength_ = 0.0f;
-    struct Placed { const Piece* piece; glm::vec3 pos; float heading; };
-
-    std::map<std::string, Piece> pieces;
-    for (const auto& entry : track["pieces"]) {
-        Piece piece;
-        piece.path = entry.second["path"].as<std::string>();
-        piece.end = vec2Or(entry.second, "end", glm::vec2(0.0f));
-        piece.heading = valueOr(entry.second, "heading", 0.0f);
-        pieces[entry.first.as<std::string>()] = piece;
-    }
-
-    // Walk the sequence in the kit's own units, starting at the origin
-    std::vector<Placed> placed;
-    glm::vec3 pos(0.0f);
-    float heading = 0.0f;
-    for (const auto& step : track["sequence"]) {
-        const std::string name = step.as<std::string>();
-        auto found = pieces.find(name);
-        if (found == pieces.end()) {
-            std::cout << "Christmas scene: unknown track piece '" << name << "' in sequence" << std::endl;
-            continue;
-        }
-        const Piece& piece = found->second;
-        placed.push_back({&piece, pos, heading});
-
-        // The same piece as a stretch of path: a straight, or an arc that turns through
-        // `heading` degrees and spans the chord from the piece's start to its end
-        TrackSegment segment;
-        segment.start = pos;
-        segment.heading = heading;
-        segment.startDistance = trackLength_;
-        const float chord = glm::length(piece.end);
-        const float turn = glm::radians(piece.heading);
-        if (std::fabs(turn) < 1e-4f) {
-            segment.length = chord;
-        } else {
-            segment.radius = chord / (2.0f * std::sin(turn * 0.5f));
-            segment.length = segment.radius * turn;
-        }
-        trackPath_.push_back(segment);
-        trackLength_ += segment.length;
-        // A heading of h points along (cos h, 0, sin h), which is a rotation of -h about Y
-        pos += glm::vec3(rotateY(-heading) * glm::vec4(piece.end.x, 0.0f, piece.end.y, 0.0f));
-        heading += piece.heading;
-    }
-    if (placed.empty()) return;
-
-    const float gap = glm::length(pos);
-    const float turned = std::fmod(std::fabs(heading), 360.0f);
-    if (gap > 1.0f || (turned > 0.5f && turned < 359.5f)) {
-        std::cout << "Christmas scene: track doesn't close into a loop (gap " << gap
-                  << " cm, heading off by " << turned << " deg)" << std::endl;
-    }
-
-    // Centre the loop on its joints, then scale it up and drop it into the village
-    glm::vec3 centroid(0.0f);
-    for (const Placed& p : placed) centroid += p.pos;
-    centroid /= static_cast<float>(placed.size());
-
-    const float scale = valueOr(track, "scale", 1.0f);
-    const glm::vec2 centre = vec2Or(track, "centre", glm::vec2(0.0f));
-    trackToVillage_ = glm::translate(glm::mat4(1.0f), mapToVillage(centre.x, centre.y, valueOr(track, "height", 0.0f)))
-        * rotateY(valueOr(track, "rot", 0.0f))
-        * glm::scale(glm::mat4(1.0f), glm::vec3(scale))
-        * glm::translate(glm::mat4(1.0f), -centroid);
-
-    for (const Placed& p : placed) {
-        Model* model = models_.getByPath(p.piece->path, "Track piece");
-        if (!model) continue;
-        instances_.push_back({model, trackToVillage_ * glm::translate(glm::mat4(1.0f), p.pos) * rotateY(-p.heading)});
-    }
-
-    if (track["train"]) setupTrain(track["train"]);
-}
-
-// Where the loop is, `distance` cm along it (wraps round), in the track kit's space
-void ChristmasScene::sampleTrack(float distance, glm::vec3& position, float& headingDeg) const {
-    position = glm::vec3(0.0f);
-    headingDeg = 0.0f;
-    if (trackPath_.empty() || trackLength_ <= 0.0f) return;
-
-    distance = std::fmod(distance, trackLength_);
-    if (distance < 0.0f) distance += trackLength_;
-
-    const TrackSegment* segment = &trackPath_.back();
-    for (const TrackSegment& candidate : trackPath_) {
-        if (distance < candidate.startDistance + candidate.length) {
-            segment = &candidate;
-            break;
-        }
-    }
-    const float along = distance - segment->startDistance;
-
-    glm::vec3 local(along, 0.0f, 0.0f);
-    float turned = 0.0f;
-    if (segment->radius != 0.0f) {
-        turned = along / segment->radius;   // radians, signed like the radius
-        local = glm::vec3(segment->radius * std::sin(turned), 0.0f, segment->radius * (1.0f - std::cos(turned)));
-    }
-    position = segment->start + glm::vec3(rotateY(-segment->heading) * glm::vec4(local, 0.0f));
-    headingDeg = segment->heading + glm::degrees(turned);
-}
-
-// Splits the train model into cars by object name and finds each car's wheels
-void ChristmasScene::setupTrain(const YAML::Node& train) {
-    Model* model = models_.getByPath(train["path"].as<std::string>(), "Train");
-    if (!model || trackPath_.empty()) return;
-
-    std::vector<std::string> carNames;
-    if (train["cars"]) carNames = train["cars"].as<std::vector<std::string>>();
-    const std::string wheelName = valueOr(train, "wheel_name", std::string("Wheel"));
-
-    struct Bounds { glm::vec3 min{1e30f}; glm::vec3 max{-1e30f}; };
-    auto boundsOf = [](const Mesh& mesh) {
-        Bounds b;
-        for (const Vertex& v : mesh.vertices_) {
-            b.min = glm::min(b.min, v.position);
-            b.max = glm::max(b.max, v.position);
-        }
-        return b;
-    };
-
-    // One car per name, plus a last one for anything that matches none of them
-    trainCars_.assign(carNames.size() + 1, TrainCar{});
-    std::vector<Bounds> carBounds(trainCars_.size());
-    for (Mesh& mesh : model->meshes()) {
-        const std::string& name = mesh.nodeName_.empty() ? mesh.meshName_ : mesh.nodeName_;
-        size_t car = carNames.size();
-        for (size_t i = 0; i < carNames.size(); ++i) {
-            if (name.find(carNames[i]) != std::string::npos) { car = i; break; }
-        }
-        const Bounds b = boundsOf(mesh);
-        carBounds[car].min = glm::min(carBounds[car].min, b.min);
-        carBounds[car].max = glm::max(carBounds[car].max, b.max);
-        if (name.find(wheelName) != std::string::npos) {
-            // Wheels turn about the axle through the middle of their bounding box
-            trainCars_[car].wheels.push_back({&mesh, (b.min + b.max) * 0.5f, (b.max.y - b.min.y) * 0.5f});
-        } else {
-            trainCars_[car].body.push_back(&mesh);
-        }
-    }
-    for (size_t i = 0; i < trainCars_.size(); ++i) {
-        TrainCar& car = trainCars_[i];
-        // Hold a car on the track by its first and last axles; a part without wheels
-        // (a coupler) by its two ends
-        car.frontX = carBounds[i].min.x;
-        car.rearX = carBounds[i].max.x;
-        car.boundsMin = carBounds[i].min;
-        car.boundsMax = carBounds[i].max;
-        if (!car.wheels.empty()) {
-            car.frontX = 1e30f;
-            car.rearX = -1e30f;
-            for (const TrainWheel& wheel : car.wheels) {
-                car.frontX = std::min(car.frontX, wheel.centre.x);
-                car.rearX = std::max(car.rearX, wheel.centre.x);
-            }
-        }
-    }
-    trainCars_.erase(std::remove_if(trainCars_.begin(), trainCars_.end(),
-        [](const TrainCar& car) { return car.body.empty() && car.wheels.empty(); }), trainCars_.end());
-
-    // Speeds and distances are kept in the kit's own cm; the whole loop is scaled up afterwards
-    const float trackScale = glm::length(glm::vec3(trackToVillage_[0])) ;
-    trainSpeed_ = valueOr(train, "speed", 0.0f) * kCmPerMetre / trackScale;
-    trainDirection_ = valueOr(train, "reverse", false) ? -1.0f : 1.0f;
-    railTop_ = valueOr(train, "rail_top_cm", railTop_);
-    const size_t startPiece = std::min(trackPath_.size() - 1, static_cast<size_t>(valueOr(train, "on_piece", 0)));
-    trainStart_ = trackPath_[startPiece].startDistance + trackPath_[startPiece].length * 0.5f;
-
-    if (train["lights"]) setupTrainLights(train["lights"]);
-
-    // Smoke comes out of a point on the first car (the engine, if `cars` lists it first)
-    if (train["smoke"] && !trainCars_.empty()) {
-        const YAML::Node& smoke = train["smoke"];
-        smokeEnabled_ = valueOr(smoke, "enabled", true);
-        smokeCar_ = 0;
-        chimney_ = vec3Or(smoke, "chimney_cm", chimney_);
-        smokePuffs_ = std::max(1, valueOr(smoke, "puffs", smokePuffs_));
-        smokeLife_ = std::max(0.1f, valueOr(smoke, "life", smokeLife_));
-        smokeRise_ = valueOr(smoke, "rise", smokeRise_);
-        smokeSize_ = vec2Or(smoke, "size", smokeSize_);
-        smokeOpacity_ = valueOr(smoke, "opacity", smokeOpacity_);
-        smokeColor_ = vec3Or(smoke, "color", smokeColor_);
-    }
-}
-
-// Strings bulbs along both sides of every car that has wheels, and finds the front of
-// the engine for its headlamp
-void ChristmasScene::setupTrainLights(const YAML::Node& lights) {
-    trainLights_ = valueOr(lights, "enabled", true);
-    if (!trainLights_ || trainCars_.empty()) return;
-
-    const float trackScale = glm::length(glm::vec3(trackToVillage_[0]));
-    const float metre = kCmPerMetre / trackScale;       // one village metre in the model's cm
-    trainSelfLight_ = vec3Or(lights, "self_light_color", glm::vec3(1.0f, 0.85f, 0.6f)) * valueOr(lights, "self_light", 0.4f);
-    trainBulbSize_ = valueOr(lights, "bulb_size", trainBulbSize_);
-    const float spacing = std::max(0.05f, valueOr(lights, "bulb_spacing", 0.5f)) * metre;
-    const float heightFraction = valueOr(lights, "bulb_height", 0.62f);
-    const float standOff = 0.03f * metre;
-
-    for (TrainCar& car : trainCars_) {
-        if (car.wheels.empty()) continue;   // couplers
-        const float y = glm::mix(car.boundsMin.y, car.boundsMax.y, heightFraction);
-        const float length = car.boundsMax.x - car.boundsMin.x;
-        const int count = std::max(1, static_cast<int>(length / spacing));
-        for (int i = 0; i < count; ++i) {
-            const float x = car.boundsMin.x + length * (static_cast<float>(i) + 0.5f) / count;
-            for (float side : {-1.0f, 1.0f}) {
-                // Out sideways from the car's centre line to its skin at this point
-                float skin = -1.0f;
-                for (const Mesh* mesh : car.body) {
-                    skin = std::max(skin, furthestHit(*mesh, glm::vec3(x, y, 0.0f), glm::vec3(0.0f, 0.0f, side)));
-                }
-                if (skin > 0.0f) car.bulbs.push_back(glm::vec3(x, y, side * (skin + standOff)));
-            }
-        }
-    }
-
-    // Headlamp: on the front face of the first car (the engine), found by looking forward
-    // (-X) along its centre line at the given height
-    const TrainCar& engine = trainCars_.front();
-    const float lampHeight = valueOr(lights, "headlamp_height_cm", 19.0f);
-    float front = -1.0f;
-    const glm::vec3 from((engine.boundsMin.x + engine.boundsMax.x) * 0.5f, lampHeight, 0.0f);
-    for (const Mesh* mesh : engine.body) {
-        front = std::max(front, furthestHit(*mesh, from, glm::vec3(-1.0f, 0.0f, 0.0f)));
-    }
-    if (front > 0.0f) {
-        haveHeadlamp_ = true;
-        headlamp_ = from + glm::vec3(-(front + standOff), 0.0f, 0.0f);
-    }
-    headlampColor_ = vec3Or(lights, "headlamp_color", headlampColor_);
-    headlampBrightness_ = valueOr(lights, "headlamp_brightness", headlampBrightness_);
-    headlampSize_ = valueOr(lights, "headlamp_size", headlampSize_);
-    headlampBeam_ = valueOr(lights, "headlamp_beam", headlampBeam_);
-}
-
-// Adds this frame's train bulbs and headlamp to lightVertices_
-void ChristmasScene::buildTrainLights(const glm::mat4& villageToWorld, const glm::vec3& right,
-                                      const glm::vec3& up, float time) {
-    if (!trainLights_) return;
-    const float worldPerMetre = glm::length(glm::vec3(villageToWorld[0])) * kCmPerMetre;
-    const float lightTime = time + 2.0f;
-
-    int bulb = 0;
-    for (size_t i = 0; i < trainCars_.size(); ++i) {
-        const TrainCar& car = trainCars_[i];
-        const glm::mat4 carToWorld = villageToWorld * carToVillage(car, time);
-        for (const glm::vec3& point : car.bulbs) {
-            // The two sides of a car share a number, so they blink together
-            const int number = bulb++ / 2;
-            const float level = lightString_.level(number, lightTime);
-            if (level < 0.02f) continue;
-            addParticle(lightVertices_, glm::vec3(carToWorld * glm::vec4(point, 1.0f)), trainBulbSize_ * worldPerMetre,
-                glm::vec4(lightString_.color(number), level), right, up);
-        }
-        if (i == 0 && haveHeadlamp_) {
-            const glm::vec3 lamp = glm::vec3(carToWorld * glm::vec4(headlamp_, 1.0f));
-            const glm::vec3 ahead = glm::normalize(glm::vec3(carToWorld * glm::vec4(-1.0f, 0.0f, 0.0f, 0.0f)));
-            // The beam: wider, fainter glows stepping out in front of the lamp
-            for (int step = 1; step <= 4 && headlampBeam_ > 0.0f; ++step) {
-                addParticle(lightVertices_, lamp + ahead * (0.7f * static_cast<float>(step) * worldPerMetre),
-                    (0.6f + 0.55f * static_cast<float>(step)) * worldPerMetre,
-                    glm::vec4(headlampColor_, headlampBeam_ / static_cast<float>(step)), right, up);
-            }
-            addParticle(lightVertices_, lamp, headlampSize_ * worldPerMetre,
-                glm::vec4(headlampColor_ * headlampBrightness_, 1.0f), right, up);
-        }
-    }
-}
-
-// Where a car is at a given time: held on the track by two points along its length
-glm::mat4 ChristmasScene::carToVillage(const TrainCar& car, float time) const {
-    const float trainAt = trainStart_ + trainDirection_ * trainSpeed_ * time;
-
-    // The model's front is at -X, so points with smaller X are further along the loop
-    glm::vec3 front, rear;
-    float frontHeading, rearHeading;
-    sampleTrack(trainAt - trainDirection_ * car.frontX, front, frontHeading);
-    sampleTrack(trainAt - trainDirection_ * car.rearX, rear, rearHeading);
-
-    // Turn the car so its +X axis runs from the front point to the rear point
-    const glm::vec3 along = rear - front;
-    const float yaw = glm::length(along) > 1e-3f
-        ? glm::degrees(std::atan2(-along.z, along.x))
-        : -frontHeading + (trainDirection_ > 0.0f ? 180.0f : 0.0f);
-    const glm::vec3 middle = (front + rear) * 0.5f + glm::vec3(0.0f, railTop_, 0.0f);
-    return trackToVillage_
-        * glm::translate(glm::mat4(1.0f), middle)
-        * rotateY(yaw)
-        * glm::translate(glm::mat4(1.0f), glm::vec3(-(car.frontX + car.rearX) * 0.5f, 0.0f, 0.0f));
 }
 
 // The sleigh with Santa aboard, and reindeer in pairs out in front
@@ -730,26 +433,9 @@ void ChristmasScene::buildSleighTrail(const glm::mat4& villageToWorld, const glm
 
 // Rebuilds moving_ for this moment in time
 void ChristmasScene::updateMotion(float time) {
-    const float kTwoPi = 6.28318530718f;
     moving_.clear();
 
-    // --- Train ---
-    const float travelled = trainSpeed_ * time;
-    for (const TrainCar& car : trainCars_) {
-        const glm::mat4 carToVillage = this->carToVillage(car, time);
-
-        for (Mesh* mesh : car.body) {
-            moving_.push_back({mesh, carToVillage, glm::mat4(1.0f), 0.0f, false, trainSelfLight_});
-        }
-        for (const TrainWheel& wheel : car.wheels) {
-            // Rolling without slipping: the wheel turns through distance / radius
-            const float angle = wheel.radius > 1e-3f ? std::fmod(travelled / wheel.radius, kTwoPi) : 0.0f;
-            const glm::mat4 spin = glm::translate(glm::mat4(1.0f), wheel.centre)
-                * glm::rotate(glm::mat4(1.0f), angle, glm::vec3(0.0f, 0.0f, 1.0f))
-                * glm::translate(glm::mat4(1.0f), -wheel.centre);
-            moving_.push_back({wheel.mesh, carToVillage, spin, 0.0f, false, trainSelfLight_});
-        }
-    }
+    train_.update(time, moving_);
 
     // --- Sleigh ---
     flyerTransforms_.clear();
@@ -863,7 +549,7 @@ void ChristmasScene::setupAtmosphere(const YAML::Node& config) {
             snowflakes_.push_back(flake);
         }
     }
-    if (!snowflakes_.empty() || smokeEnabled_ || !litTrees_.empty() || sleighLights_ || trailCount_ > 0 || trainLights_ || starEvery_ > 0.0f) {
+    if (!snowflakes_.empty() || train_.hasSmoke() || !litTrees_.empty() || sleighLights_ || trailCount_ > 0 || train_.hasLights() || starEvery_ > 0.0f) {
         particles_ = std::make_unique<ParticleBatch>();
     }
 
@@ -1164,7 +850,7 @@ void ChristmasScene::buildTreeLights(const glm::mat4& villageToWorld, const glm:
 void ChristmasScene::drawAtmosphere(const glm::mat4& view, const glm::mat4& projection,
                                     const glm::mat4& villageToWorld, float time) {
     const bool haveParticles = particles_
-        && (!snowflakes_.empty() || smokeEnabled_ || !litTrees_.empty() || sleighLights_ || trailCount_ > 0 || trainLights_ || starEvery_ > 0.0f);
+        && (!snowflakes_.empty() || train_.hasSmoke() || !litTrees_.empty() || sleighLights_ || trailCount_ > 0 || train_.hasLights() || starEvery_ > 0.0f);
     if (!auroraShader_ && !haveParticles) return;
 
     glEnable(GL_BLEND);
@@ -1198,6 +884,7 @@ void ChristmasScene::drawAtmosphere(const glm::mat4& view, const glm::mat4& proj
 
     if (haveParticles) {
         // Dots face the camera: build them from the camera's own right and up directions
+        const christmas::EffectFrame fx(view, projection, villageToWorld, time);
         const glm::mat4 cameraToWorld = glm::inverse(view);
         const glm::vec3 right = glm::normalize(glm::vec3(cameraToWorld[0]));
         const glm::vec3 up = glm::normalize(glm::vec3(cameraToWorld[1]));
@@ -1217,46 +904,16 @@ void ChristmasScene::drawAtmosphere(const glm::mat4& view, const glm::mat4& proj
         }
         buildSleighLights(villageToWorld, right, up, glm::vec3(cameraToWorld[3]), time);
         buildSleighTrail(villageToWorld, right, up, time);
-        buildTrainLights(villageToWorld, right, up, time);
+        train_.buildLights(fx, lightString_, lightVertices_);
         buildShootingStar(villageToWorld, right, up, time);
         particles_->draw(particleVertices_, 0.02f);
         particleVertices_.clear();      // the ropes: hard-edged strips
         particles_->draw(lightVertices_, 0.5f);
 
         // --- Smoke ---
-        // Puff k left the chimney `age` seconds ago, from wherever the chimney was then,
-        // and has been rising and spreading since.
-        if (smokeEnabled_ && smokeCar_ >= 0 && smokeCar_ < static_cast<int>(trainCars_.size())) {
-            struct Puff { glm::vec3 world; float size; float alpha; float depth; };
-            std::vector<Puff> puffs;
-            puffs.reserve(smokePuffs_);
-            for (int k = 0; k < smokePuffs_; ++k) {
-                const float offset = smokeLife_ * static_cast<float>(k) / static_cast<float>(smokePuffs_);
-                const float age = std::fmod(time + offset, smokeLife_);
-                const float born = time - age;
-                if (born < 0.0f) continue;      // not puffed yet
-                const float life = age / smokeLife_;
-
-                // Each puff keeps its own small sideways drift for its whole life
-                const float wobble = static_cast<float>(k) * 2.399f + std::floor((time + offset) / smokeLife_) * 1.7f;
-                const glm::vec3 drift(std::sin(wobble) * 0.45f, 0.0f, std::cos(wobble * 1.3f) * 0.45f);
-
-                const glm::vec3 chimney = glm::vec3(carToVillage(trainCars_[smokeCar_], born) * glm::vec4(chimney_, 1.0f));
-                const glm::vec3 village = chimney
-                    + (glm::vec3(0.0f, smokeRise_ * age * (1.0f - 0.35f * life), 0.0f) + drift * age) * kCmPerMetre;
-                const glm::vec3 world = toWorld(village);
-                const float size = glm::mix(smokeSize_.x, smokeSize_.y, std::sqrt(life)) * worldPerMetre;
-                const float alpha = smokeOpacity_ * (1.0f - life) * glm::smoothstep(0.0f, 0.08f, life);
-                puffs.push_back({world, size, alpha, (view * glm::vec4(world, 1.0f)).z});
-            }
-            // Furthest first, so nearer puffs blend over the ones behind
-            std::sort(puffs.begin(), puffs.end(), [](const Puff& a, const Puff& b) { return a.depth < b.depth; });
-            for (const Puff& puff : puffs) {
-                addParticle(particleVertices_, puff.world, puff.size, glm::vec4(smokeColor_, puff.alpha), right, up);
-            }
-            particles_->draw(particleVertices_, 0.9f);
+        train_.buildSmoke(fx, particleVertices_);
+        particles_->draw(particleVertices_, 0.9f);
         particleVertices_.clear();
-        }
 
         // --- Snow ---
         for (const Snowflake& flake : snowflakes_) {

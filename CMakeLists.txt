@@ -87,6 +87,8 @@ target_sources(MillSpinningGlobe PRIVATE
     src/christmas/models.cpp
     src/christmas/particles.cpp
     src/christmas/snow_globe.cpp
+    src/christmas/track.cpp
+    src/christmas/train.cpp
     src/christmas/fairy_lights.cpp
 )
 
