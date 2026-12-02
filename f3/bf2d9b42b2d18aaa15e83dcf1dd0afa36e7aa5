@@ -1,0 +1,39 @@
+include/christmas/moon.hpp
+  s_6900d6b425d383::t_1dc4f4c4b760aa 1-31
+include/christmas/snow.hpp
+  s_6900d6b425d383::t_1dc4f4c4b760aa 1-43
+include/christmas/aurora.hpp
+  s_6900d6b425d383::t_1dc4f4c4b760aa 1-51
+src/christmas/aurora.cpp
+  s_6900d6b425d383::t_1dc4f4c4b760aa 1-76
+src/christmas/snow.cpp
+  s_6900d6b425d383::t_1dc4f4c4b760aa 1-58
+CMakeLists.txt
+  s_6900d6b425d383::t_029f68460170b0 85,89,91,93,96
+src/my_christmas_scene.cpp
+  s_6900d6b425d383::t_029f68460170b0 7-8,12-21,24-25,32,55-56,71-78,165,216-219,223-230,233-236,239,260-318
+src/christmas/moon.cpp
+  s_6900d6b425d383::t_1dc4f4c4b760aa 1-33
+src/christmas/shooting_star.cpp
+  s_6900d6b425d383::t_1dc4f4c4b760aa 1-64
+include/christmas/shooting_star.hpp
+  s_6900d6b425d383::t_1dc4f4c4b760aa 1-39
+include/my_christmas_scene.hpp
+  s_6900d6b425d383::t_029f68460170b0 9,15,17,20,30-31,36-41,52,54-56,58-62,67-68,73,76-77,87-89,93,95-102,105-108,111-114
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "f3bf2d9b42b2d18aaa15e83dcf1dd0afa36e7aa5",
+  "prompts": {},
+  "sessions": {
+    "s_6900d6b425d383": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "df7af26d-6c83-408d-8645-ba2ea0dfa85f",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Michael Millard <michaelmillard14@gmail.com>"
+    }
+  }
+}
