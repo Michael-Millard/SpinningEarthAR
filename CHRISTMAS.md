@@ -23,14 +23,14 @@ While it is running, press `r` to start recording a video of the window and `r` 
 
 ### The marker
 
-Lay the printed ArUco marker flat on the table and point the webcam at it. The village appears centred on the marker with north (the chapel) towards the top of the marker, and disappears when the marker is covered or leaves the frame. The terminal prints a line each time the marker is found or lost.
+Lay the printed ArUco marker flat on the table and point the webcam at it. The village appears centred on the marker with north (the chapel) towards the top of the marker, and stays on it as you move the camera. Until the marker is found, and whenever it goes out of sight, the village is shown in the middle of the screen instead, tipped towards you and turning slowly. The terminal prints a line each time the marker is found or lost.
 
 The `marker:` block in `config/christmas.yaml` holds:
 
 - `dictionary`, `id`, `side_mm`: which marker to follow and how big it was printed. A wrong `side_mm` makes the village the wrong size.
 - `camera_fov_deg`: the webcam's horizontal field of view. It is an estimate; if tall things like the tree lean or slide as the camera moves, adjust it.
 - `village_scale`, `rot_deg`, `centre`: how big the village is on the table, which way it faces, and which point of it sits on the marker.
-- `smoothing_seconds`, `hold_seconds`: how much to steady the pose and how long to keep drawing after the marker is lost.
+- `smoothing_seconds`, `hold_seconds`: how much to steady the pose and how long to stay on the marker after it is lost before going back to the turning view.
 
 Set `anchor: hand` to go back to the village following your palm.
 
@@ -181,6 +181,7 @@ Where everything is depends only on the clock, so `--fixed_time <seconds>` with 
 - **Onlookers.** Seventeen standing villagers: eight along the outside of the rink watching the skaters, three on the plaza side of it, and six in the plaza by the big tree and the market stalls. Some are child-sized. They are plain layout entries, so they can be moved or added to by hand. All the figures (skaters, fisherman, villagers) have eyes so it's clear which way they face.
 - **Snow globe.** The whole village sits inside a glass sphere on a wooden base with gold bands. The glass (`shaders/globe.vs`, `shaders/globe.fs`) is nearly invisible looking straight through, brightens towards the edge of the sphere, and carries two soft reflections so it reads as glass. It is drawn last, over everything inside. The village is lifted by the height of the base so the base stands on the table. The globe is a tight dome over the village: 63 m across at its widest and 39 m tall, a little more than a hemisphere. To fit inside, the moon and the aurora were brought lower and closer to the middle, and snow and shooting stars are cut off at the glass. Settings are under `snow_globe:` in the config; removing the block gives the open village back.
 - **Video recording** (`include/my_recorder.hpp`, `src/my_recorder.cpp`), for both scenes. The `r` key toggles it; frames are read back from the window and written as H.264 at the webcam's frame rate, repeating or skipping frames so the video plays at real speed.
+- **Idle view.** With `anchor: marker`, whenever the marker isn't in sight (before it is first found, after it is lost, or with `--no_camera`) the village is shown in the middle of the screen, tipped 30 degrees towards the camera and turning once a minute about its own axis. It jumps onto the marker as soon as the marker is detected. Before this, nothing was drawn until the marker was found. Settings: `tilt_deg`, `spin_deg_per_sec`, `units_per_metre` and `idle_centre_height`.
 - **Development aids:** `--no_camera`, `--snapshot_path`, `--camera_image_path`, `--record_on_start` and `--fixed_time` (freezes the scene's clock so a snapshot can be repeated exactly).
 
 ### Still to do
@@ -216,6 +217,7 @@ Where everything is depends only on the clock, so `--fixed_time <seconds>` with 
 - **2026-12-02**
   - Split `ChristmasScene` (1,800 lines) into one class per part of the village under `include/christmas/` and `src/christmas/`; see "Code layout". No change in behaviour: snapshots before and after are identical.
   - Added `--fixed_time` for repeatable snapshots.
+  - Idle view: the village turns slowly mid-screen until the marker is detected.
 - **2026-12-01**
   - A shooting star every 10 seconds.
   - Aurora made bigger (four taller, wider curtains); shooting stars kept high and made thinner.
