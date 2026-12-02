@@ -1,0 +1,21 @@
+README.md
+  s_6900d6b425d383::t_be1309077fd25a 126,131
+CHRISTMAS.md
+  s_6900d6b425d383::t_be1309077fd25a 112-142,167,184,216-218
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "dd557a3619cdb5c3bd2589a1681bcb68ef363779",
+  "prompts": {},
+  "sessions": {
+    "s_6900d6b425d383": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "df7af26d-6c83-408d-8645-ba2ea0dfa85f",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Michael Millard <michaelmillard14@gmail.com>"
+    }
+  }
+}
