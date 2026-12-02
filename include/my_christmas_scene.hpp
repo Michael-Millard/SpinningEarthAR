@@ -12,6 +12,8 @@
 #include <christmas/fairy_lights.hpp>
 #include <christmas/models.hpp>
 #include <christmas/particles.hpp>
+#include <christmas/skaters.hpp>
+#include <christmas/sleigh.hpp>
 #include <christmas/snow_globe.hpp>
 #include <christmas/track.hpp>
 #include <christmas/train.hpp>
@@ -54,86 +56,8 @@ private:
     christmas::Track track_;
     christmas::Train train_;
 
-    // --- Sleigh ---
-    // The sleigh, Santa and the reindeer fly a banked circle above the village. Each one
-    // is placed on the circle by how far ahead of the sleigh it is.
-    struct Flyer {
-        Model* model;
-        float ahead;            // metres along the flight path in front of the sleigh
-        glm::vec3 offset;       // metres: x to the flyer's right, y up, z forward
-        float scale;
-        float phase;            // offsets the bobbing so the team doesn't move as one
-        float gallop;           // how much of the bob and pitch this flyer gets (0 = rides rigidly)
-    };
-    std::vector<Flyer> flyers_;
-    glm::vec2 flightCentre_{0.0f};
-    float flightRadius_ = 16.0f;
-    float flightHeight_ = 17.0f;
-    float flightDegPerSec_ = 18.0f;
-    float flightStartDeg_ = 0.0f;
-    float flightBankDeg_ = 12.0f;
-    float flightWave_ = 1.0f;       // metres the whole path rises and falls round the loop
-    float bobHeight_ = 0.35f;
-    float bobPitchDeg_ = 7.0f;
-    float bobPeriod_ = 0.9f;
-
-    // --- Skaters ---
-    // They circle a loop on the rink: out along one arc, round a half-circle turn, back
-    // along a smaller arc, and round again. All in map metres round skateCentre_.
-    struct Skater {
-        Model* model;
-        float speed;        // metres per second along the loop
-        float lane;         // metres outside (+) or inside (-) the loop's centre line
-        float start;        // 0..1 of the way round the loop at time 0
-        float scale;
-        float phase;        // offsets the side-to-side sway
-    };
-    std::vector<Skater> skaters_;
-    glm::vec2 skateCentre_{0.0f};
-    float skateInner_ = 11.0f;
-    float skateOuter_ = 15.0f;
-    float skateStartDeg_ = 252.0f;
-    float skateEndDeg_ = 326.0f;
-    float skateHeight_ = 0.06f;     // top of the ice
-    float skateSwayDeg_ = 7.0f;
-    float skateStride_ = 1.4f;      // seconds per left-right sway
-    void setupSkaters(const YAML::Node& skaters);
-    glm::mat4 skaterToVillage(const Skater& skater, float time) const;
-
-    // Sleigh lights: lamps down both sides of the sleigh, and ropes strung with Christmas
-    // lights running from the sleigh along each line of reindeer
-    bool sleighLights_ = false;
-    std::vector<glm::mat4> flyerTransforms_;    // this frame's flyers_, model space -> village space
-    int sleighFlyer_ = -1;                      // index of the sleigh in flyers_
-    std::vector<int> teamFlyers_[2];            // reindeer down the left and right lines, nearest first
-    glm::vec3 sleighSelfLight_{0.0f};           // warm light on the sleigh, Santa and the reindeer
-    glm::vec3 lampColor_{1.0f, 0.80f, 0.45f};
-    float lampBrightness_ = 1.5f;
-    float lampSize_ = 0.3f;                     // metres
-    float lampBeam_ = 0.2f;                     // strength of the soft pool of light under each lamp
-    std::vector<glm::vec3> lampPoints_;         // sleigh model space, cm
-    glm::vec3 ropeFrom_{45.0f, 75.0f, 150.0f};  // on the sleigh, cm; x is mirrored for the other side
-    glm::vec3 ropeOnReindeer_{0.0f, 105.0f, 0.0f};
-    float ropeWidth_ = 0.05f;                   // metres
-    float ropeSag_ = 0.25f;                     // metres each span dips in the middle
-    float ropeBulbSpacing_ = 0.45f;             // metres
-    float ropeBulbSize_ = 0.2f;
-    glm::vec3 ropeColor_{0.45f, 0.30f, 0.16f};
-    glm::mat4 flyerToVillage(const Flyer& flyer, float time) const;
-
-    // Sleigh trail: golden sparkles shed behind the sleigh, drifting down and twinkling out
-    int trailCount_ = 0;
-    float trailLife_ = 2.8f;                    // seconds
-    glm::vec3 trailFrom_{0.0f, 70.0f, -160.0f}; // back of the sleigh, model space, cm
-    float trailSpread_ = 0.6f;                  // metres
-    float trailFall_ = 0.6f;                    // metres per second
-    glm::vec2 trailSize_{0.32f, 0.06f};         // metres across, new and old
-    glm::vec3 trailColor_{1.0f, 0.80f, 0.30f};
-    float trailBrightness_ = 1.6f;
-    void buildSleighTrail(const glm::mat4& villageToWorld, const glm::vec3& right, const glm::vec3& up, float time);
-
-    void buildSleighLights(const glm::mat4& villageToWorld, const glm::vec3& right, const glm::vec3& up,
-                           const glm::vec3& cameraPos, float time);
+    christmas::Sleigh sleigh_;
+    christmas::Skaters skaters_;
 
     std::unique_ptr<Shader> shader_;
     christmas::ModelLibrary models_;
@@ -169,7 +93,6 @@ private:
 
     void setupMarker(const YAML::Node& marker);
     void buildLayout(const YAML::Node& layout);
-    void setupSleigh(const YAML::Node& sleigh);
     void updateMotion(float time);
 
     // --- Atmosphere: everything see-through, drawn after the solid village ---
