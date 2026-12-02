@@ -12,6 +12,7 @@ record_dir: "recordings"
 # Screen params
 screen_width: 640
 screen_height: 480
+msaa_samples: 4              # anti-aliasing: samples per pixel, for smooth edges (0 turns it off)
 
 # Camera params (get device from '$ v4l2-ctl --list-devices')
 fps: 30

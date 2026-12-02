@@ -9,10 +9,10 @@ void addParticle(ParticleList& out, const glm::vec3& worldPos, float worldSize, 
     const glm::vec3 r = right * (worldSize * 0.5f);
     const glm::vec3 u = up * (worldSize * 0.5f);
     const ParticleVertex corners[4] = {
-        {worldPos - r - u, {-1.0f, -1.0f}, color},
-        {worldPos + r - u, {1.0f, -1.0f}, color},
-        {worldPos + r + u, {1.0f, 1.0f}, color},
-        {worldPos - r + u, {-1.0f, 1.0f}, color},
+        {worldPos - r - u, {-1.0f, -1.0f}, color, worldPos},
+        {worldPos + r - u, {1.0f, -1.0f}, color, worldPos},
+        {worldPos + r + u, {1.0f, 1.0f}, color, worldPos},
+        {worldPos - r + u, {-1.0f, 1.0f}, color, worldPos},
     };
     for (int index : {0, 1, 2, 0, 2, 3}) {
         out.push_back(corners[index]);
@@ -30,6 +30,8 @@ ParticleBatch::ParticleBatch() : shader_("shaders/particle.vs", "shaders/particl
     glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, sizeof(ParticleVertex), (void*)offsetof(ParticleVertex, uv));
     glEnableVertexAttribArray(2);
     glVertexAttribPointer(2, 4, GL_FLOAT, GL_FALSE, sizeof(ParticleVertex), (void*)offsetof(ParticleVertex, color));
+    glEnableVertexAttribArray(3);
+    glVertexAttribPointer(3, 3, GL_FLOAT, GL_FALSE, sizeof(ParticleVertex), (void*)offsetof(ParticleVertex, centre));
     glBindVertexArray(0);
 }
 
@@ -42,6 +44,11 @@ void ParticleBatch::begin(const glm::mat4& view, const glm::mat4& projection) {
     shader_.use();
     shader_.setMat4("view", view);
     shader_.setMat4("projection", projection);
+    // Sizes in pixels depend on what is being drawn into: the window, or the smaller bloom image
+    GLint viewport[4];
+    glGetIntegerv(GL_VIEWPORT, viewport);
+    shader_.setVec2("viewportSize", static_cast<float>(viewport[2]), static_cast<float>(viewport[3]));
+    shader_.setFloat("minPixels", minPixels_);
 }
 
 void ParticleBatch::draw(const ParticleList& vertices, float softness) {

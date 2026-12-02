@@ -90,6 +90,7 @@ The defaults in config.yaml are pretty good. You shouldn't need to modify parame
 - `--fixed_time <float>`: Hold the scene's clock at this many seconds, so a snapshot can be repeated exactly.
 - `--webcam_name <string>`: Name of the webcam (default: Webcam).
 - `--device_name <string>`: Device name (default: /dev/video0).
+- `--msaa_samples <int>`: Anti-aliasing samples per pixel, for smooth edges; 0 turns it off (default: 4).
 - `--screen_width <int>`: Screen width (default: 640).
 - `--screen_height <int>`: Screen height (default: 480).
 - `--fps <int>`: Frames per second (default: 60).
