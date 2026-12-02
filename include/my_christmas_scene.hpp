@@ -7,6 +7,11 @@
 #include <my_scene.hpp>
 #include <my_shader.hpp>
 
+#include <christmas/common.hpp>
+#include <christmas/fairy_lights.hpp>
+#include <christmas/models.hpp>
+#include <christmas/particles.hpp>
+
 #include <map>
 #include <memory>
 #include <set>
@@ -34,21 +39,12 @@ public:
     float backgroundSaturation() const override { return backgroundSaturation_; }
 
 private:
-    struct Instance {
-        Model* model;
-        glm::mat4 transform;    // model space -> village space
-    };
+    using Instance = christmas::Instance;
+    using DrawItem = christmas::DrawItem;
+    using ParticleVertex = christmas::ParticleVertex;
     static bool isGlowMesh(const Mesh& mesh);
 
-    // Something that moves: placed afresh every frame by updateMotion()
-    struct DrawItem {
-        Mesh* mesh;
-        glm::mat4 model;        // model space -> village space
-        glm::mat4 meshModel;    // extra per-mesh transform in model space (spinning wheels)
-        float emissive = 0.0f;  // above 0: drawn unlit at this brightness whatever the mesh is called (the moon)
-        bool alsoLit = false;   // with emissive: keep the ordinary lighting and add the glow on top
-        glm::vec3 selfLight{0.0f};  // extra light added to the ordinary lighting (the lamp-lit sleigh)
-    };
+    // Everything that moves or changes, placed afresh every frame by updateMotion()
     std::vector<DrawItem> moving_;
 
     // --- Train ---
@@ -184,12 +180,10 @@ private:
                            const glm::vec3& cameraPos, float time);
 
     std::unique_ptr<Shader> shader_;
-    std::map<std::string, std::unique_ptr<Model>> models_;  // keyed by file path
-    std::map<std::string, std::string> modelPaths_;         // layout name -> file path
-    std::set<std::string> missingFiles_;
+    christmas::ModelLibrary models_;
+    christmas::LightString lightString_;    // how all the fairy lights blink
     std::vector<Instance> instances_;
 
-    std::string villageModelDir_ = "3d_models/christmas/village";
     float unitsPerMetre_ = 0.3f;        // world units per metre of village
     float tiltDeg_ = 25.0f;             // tips the village towards the camera
     float spinDegPerSec_ = 6.0f;
@@ -228,10 +222,6 @@ private:
     int bloomWidth_ = 0;
     int bloomHeight_ = 0;
 
-    // Returns nullptr (after warning once) if the model's file is missing or unreadable
-    Model* getModel(const std::string& name);
-    Model* getModelByPath(const std::string& path, const std::string& label);
-
     void setupMarker(const YAML::Node& marker);
     void buildLayout(const YAML::Node& layout);
     void buildTrack(const YAML::Node& track);
@@ -252,21 +242,8 @@ private:
     float moonBrightness_ = 0.8f;
 
     // Camera-facing dots, rebuilt every frame and drawn in one go
-    struct ParticleVertex {
-        glm::vec3 position;     // world space
-        glm::vec2 uv;
-        glm::vec4 color;
-    };
-    std::unique_ptr<Shader> particleShader_;
-    unsigned int particleVao_ = 0;
-    unsigned int particleVbo_ = 0;
+    std::unique_ptr<christmas::ParticleBatch> particles_;   // null if nothing needs it
     std::vector<ParticleVertex> particleVertices_;
-    void addParticle(const glm::vec3& worldPos, float worldSize, const glm::vec4& color,
-                     const glm::vec3& right, const glm::vec3& up);
-    static void addParticleTo(std::vector<ParticleVertex>& out, const glm::vec3& worldPos, float worldSize,
-                              const glm::vec4& color, const glm::vec3& right, const glm::vec3& up);
-    void flushParticles(float softness);
-    void drawParticles(const std::vector<ParticleVertex>& vertices, float softness);
 
     // Tree lights: a string of coloured bulbs wound round each tree, blinking through a
     // cycle of patterns like a shop-bought set
@@ -278,14 +255,9 @@ private:
         glm::mat4 transform;    // model space -> village space
         float timeOffset;       // so the trees aren't all in step
     };
-    enum class LightPattern { Steady, Alternate, Chase, Fade, Twinkle, Colours };
     std::map<Model*, std::vector<Bulb>> bulbsByModel_;
     std::vector<LitTree> litTrees_;
-    std::vector<LightPattern> lightPatterns_;
-    std::vector<glm::vec3> lightColors_;
-    float lightPatternSeconds_ = 6.0f;
     float lightSize_ = 0.2f;            // metres
-    float lightBrightness_ = 1.4f;
     std::vector<ParticleVertex> lightVertices_;     // this frame's bulbs, drawn in both passes
     glm::mat4 lastView_{1.0f};
     glm::mat4 lastProjection_{1.0f};
@@ -302,7 +274,6 @@ private:
     float bigTreeStarBrightness_ = 1.3f;
     float bigTreeStarPulse_ = 0.15f;
     void setupBigTree(const YAML::Node& tree);
-    static float bulbLevel(LightPattern pattern, int bulb, int colorCount, float time);
     void buildTreeLights(const glm::mat4& villageToWorld, const glm::vec3& right, const glm::vec3& up, float time);
 
     // Snow: each flake falls down its own column and wraps round to the top
