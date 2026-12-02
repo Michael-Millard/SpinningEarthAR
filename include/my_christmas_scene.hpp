@@ -7,10 +7,12 @@
 #include <my_scene.hpp>
 #include <my_shader.hpp>
 
+#include <christmas/bloom.hpp>
 #include <christmas/common.hpp>
 #include <christmas/fairy_lights.hpp>
 #include <christmas/models.hpp>
 #include <christmas/particles.hpp>
+#include <christmas/snow_globe.hpp>
 
 #include <map>
 #include <memory>
@@ -209,18 +211,7 @@ private:
     glm::vec3 backgroundTint_{1.0f};
     float backgroundSaturation_ = 1.0f;
     float glowBrightness_ = 1.0f;
-    float bloomStrength_ = 0.0f;        // 0 turns the halo off
-    float bloomSpread_ = 1.0f;
-    int bloomPasses_ = 3;
-
-    // Bloom render targets, a fraction of the window's resolution
-    std::unique_ptr<Shader> bloomShader_;
-    unsigned int bloomFbo_[2] = {0, 0};
-    unsigned int bloomTex_[2] = {0, 0};
-    unsigned int bloomDepth_ = 0;
-    unsigned int fullscreenVao_ = 0;
-    int bloomWidth_ = 0;
-    int bloomHeight_ = 0;
+    christmas::Bloom bloom_;            // the halo round them
 
     void setupMarker(const YAML::Node& marker);
     void buildLayout(const YAML::Node& layout);
@@ -259,8 +250,6 @@ private:
     std::vector<LitTree> litTrees_;
     float lightSize_ = 0.2f;            // metres
     std::vector<ParticleVertex> lightVertices_;     // this frame's bulbs, drawn in both passes
-    glm::mat4 lastView_{1.0f};
-    glm::mat4 lastProjection_{1.0f};
     void setupTreeLights(const YAML::Node& lights);
 
     // The big decorated tree: its star glows, and its string of lights is split into
@@ -302,24 +291,7 @@ private:
     float smokeOpacity_ = 0.45f;
     glm::vec3 smokeColor_{0.78f, 0.80f, 0.86f};
 
-    // Snow globe: a glass sphere over the whole village, standing on a base. The village
-    // is lifted by the height of the base so that the base, not the snow, sits on the table.
-    bool globe_ = false;
-    std::unique_ptr<Shader> globeShader_;
-    unsigned int globeVao_ = 0;
-    unsigned int globeVbo_ = 0;
-    int globeVertexCount_ = 0;
-    float globeLift_ = 0.0f;                // metres
-    float globeRadius_ = 0.0f;              // metres
-    float globeCentreHeight_ = 0.0f;        // metres above the snow
-    // True if a point (map x, y and height, in metres) is inside the glass, or there is no globe
-    bool insideGlobe(float x, float y, float height, float margin = 0.5f) const;
-    glm::vec3 globeTint_{0.80f, 0.90f, 1.0f};
-    float globeOpacity_ = 0.04f;
-    float globeRim_ = 0.45f;
-    float globeHighlight_ = 0.8f;
-    void setupGlobe(const YAML::Node& globe);
-    void drawGlobe(const glm::mat4& view, const glm::mat4& projection, const glm::mat4& villageToWorld);
+    christmas::SnowGlobe globe_;
 
     // Shooting star: every so often a bright streak crosses the sky on a downward diagonal
     float starEvery_ = 0.0f;                // seconds between stars; 0 turns them off
@@ -355,8 +327,6 @@ private:
 
     enum class Pass { Colour, GlowOnly };
     void drawInstances(const glm::mat4& villageToWorld, Pass pass);
-    void resizeBloomTargets(int width, int height);
-    void renderBloom(const glm::mat4& villageToWorld);
 };
 
 #endif // MY_CHRISTMAS_SCENE_HPP
