@@ -1,0 +1,41 @@
+src/christmas/common.cpp
+  s_6900d6b425d383::t_6cb981ee8f1ec2 1-46
+include/christmas/config.hpp
+  s_6900d6b425d383::t_6cb981ee8f1ec2 1-32
+src/christmas/particles.cpp
+  s_6900d6b425d383::t_6cb981ee8f1ec2 1-57
+src/christmas/fairy_lights.cpp
+  s_6900d6b425d383::t_89ad49d77d1444 1-79
+include/christmas/fairy_lights.hpp
+  s_6900d6b425d383::t_89ad49d77d1444 1-45
+include/christmas/particles.hpp
+  s_6900d6b425d383::t_6cb981ee8f1ec2 1-47
+src/christmas/models.cpp
+  s_6900d6b425d383::t_6cb981ee8f1ec2 1-52
+CMakeLists.txt
+  s_6900d6b425d383::t_a1a0bb81be1250 85-88
+include/my_christmas_scene.hpp
+  s_6900d6b425d383::t_a1a0bb81be1250 10-14,42-44,47,183-184,245
+src/my_christmas_scene.cpp
+  s_6900d6b425d383::t_a1a0bb81be1250 3-4,13,37,73-74,79,119,208,246,392,394-395,402,406,448,452,456,534,539,587,589,591,614,740,799,818,881,964,984,1076,1098,1115,1162,1263,1266-1267,1277,1323,1335-1337,1368,1370-1371,1383,1386-1387,1552,1557-1558
+include/christmas/models.hpp
+  s_6900d6b425d383::t_6cb981ee8f1ec2 1-38
+include/christmas/common.hpp
+  s_6900d6b425d383::t_6cb981ee8f1ec2 1-72
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "89fd2afe72753537437ea9c668c4353ad30f8e59",
+  "prompts": {},
+  "sessions": {
+    "s_6900d6b425d383": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "df7af26d-6c83-408d-8645-ba2ea0dfa85f",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Michael Millard <michaelmillard14@gmail.com>"
+    }
+  }
+}
