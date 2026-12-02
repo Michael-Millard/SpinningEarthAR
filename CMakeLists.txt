@@ -82,6 +82,7 @@ target_sources(MillSpinningGlobe PRIVATE
     src/my_recorder.cpp
     src/my_earth_scene.cpp
     src/my_christmas_scene.cpp
+    src/christmas/big_tree.cpp
     src/christmas/bloom.cpp
     src/christmas/common.cpp
     src/christmas/models.cpp

@@ -40,6 +40,27 @@ private:
     float brightness_ = 1.4f;
 };
 
+// A string of bulbs wound round each pine tree, drawn as dots
+class PineLights {
+public:
+    // Winds a string round every tree in `instances` whose model is listed under `models`
+    void setup(const YAML::Node& lights, ModelLibrary& models, const std::vector<Instance>& instances);
+
+    bool empty() const { return trees_.empty(); }
+    // Adds this moment's lit bulbs to `out`
+    void build(const EffectFrame& frame, const LightString& string, ParticleList& out) const;
+
+private:
+    struct Tree {
+        const std::vector<glm::vec3>* bulbs;    // model space, cm, just outside the tree's surface
+        glm::mat4 transform;                    // model space -> village space
+        float timeOffset;                       // so the trees aren't all in step
+    };
+    std::map<Model*, std::vector<glm::vec3>> bulbsByModel_;
+    std::vector<Tree> trees_;
+    float size_ = 0.2f;     // metres across each bulb
+};
+
 } // namespace christmas
 
 #endif // CHRISTMAS_FAIRY_LIGHTS_HPP

@@ -7,6 +7,7 @@
 #include <my_scene.hpp>
 #include <my_shader.hpp>
 
+#include <christmas/big_tree.hpp>
 #include <christmas/bloom.hpp>
 #include <christmas/common.hpp>
 #include <christmas/fairy_lights.hpp>
@@ -110,34 +111,9 @@ private:
     std::unique_ptr<christmas::ParticleBatch> particles_;   // null if nothing needs it
     std::vector<ParticleVertex> particleVertices_;
 
-    // Tree lights: a string of coloured bulbs wound round each tree, blinking through a
-    // cycle of patterns like a shop-bought set
-    struct Bulb {
-        glm::vec3 position;     // model space, cm, just outside the tree's surface
-    };
-    struct LitTree {
-        const std::vector<Bulb>* bulbs;
-        glm::mat4 transform;    // model space -> village space
-        float timeOffset;       // so the trees aren't all in step
-    };
-    std::map<Model*, std::vector<Bulb>> bulbsByModel_;
-    std::vector<LitTree> litTrees_;
-    float lightSize_ = 0.2f;            // metres
-    std::vector<ParticleVertex> lightVertices_;     // this frame's bulbs, drawn in both passes
-    void setupTreeLights(const YAML::Node& lights);
-
-    // The big decorated tree: its star glows, and its string of lights is split into
-    // separate bulbs that blink through the same patterns as the pines
-    std::set<const Mesh*> hiddenMeshes_;    // drawn by updateMotion() instead of with the static layout
-    std::vector<Mesh> bigTreeBulbs_;        // one mesh per bulb, ordered from the bottom of the tree up
-    std::vector<Mesh> bigTreeWires_;        // the rest of the lights part (the wire)
-    std::vector<Mesh*> bigTreeStar_;
-    std::vector<glm::mat4> bigTreeTransforms_;  // one per placed tree
-    float bigTreeBulbBrightness_ = 1.5f;
-    float bigTreeStarBrightness_ = 1.3f;
-    float bigTreeStarPulse_ = 0.15f;
-    void setupBigTree(const YAML::Node& tree);
-    void buildTreeLights(const glm::mat4& villageToWorld, const glm::vec3& right, const glm::vec3& up, float time);
+    christmas::PineLights pineLights_;
+    christmas::BigTree bigTree_;
+    std::vector<ParticleVertex> lightVertices_;     // this frame's lights that are dots, drawn in both passes
 
     // Snow: each flake falls down its own column and wraps round to the top
     struct Snowflake {
