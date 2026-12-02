@@ -109,6 +109,37 @@ To regenerate after editing the script (also re-renders the previews in `media/c
 # add "-- --no-preview" to skip the renders
 ```
 
+## Code layout
+
+`ChristmasScene` (`include/my_christmas_scene.hpp`, `src/my_christmas_scene.cpp`) places the village, sets the lighting and runs the drawing passes. Each thing in the village is a class of its own in `include/christmas/` and `src/christmas/`, which reads its own block of `config/christmas.yaml`:
+
+| File | What it holds | Config block |
+| --- | --- | --- |
+| `common.hpp` | Units and coordinate helpers, `Instance`, `DrawItem`, `EffectFrame` | |
+| `config.hpp` | Reading settings from YAML with fallbacks | |
+| `models.hpp` | `ModelLibrary`: loads each model file once | `models`, `village_model_dir` |
+| `particles.hpp` | Camera-facing dots: the vertex list and the batch that draws it | |
+| `track.hpp` | `Track`: the loop as models and as a path | `track` |
+| `train.hpp` | `Train`: cars, wheels, side lights, headlamp, smoke | `track: train` |
+| `sleigh.hpp` | `Sleigh`: flight path, team, lamps, ropes, glitter trail | `sleigh` |
+| `skaters.hpp` | `Skaters`: the loop on the rink | `skaters` |
+| `fairy_lights.hpp` | `LightString` (colours and blink patterns, shared by everything with fairy lights) and `PineLights` | `tree_lights` |
+| `big_tree.hpp` | `BigTree`: glowing star, bulbs split out of the model | `big_tree` |
+| `moon.hpp`, `shooting_star.hpp`, `snow.hpp`, `aurora.hpp` | The sky and the weather | `moon`, `shooting_star`, `snow`, `aurora` |
+| `snow_globe.hpp` | `SnowGlobe`: the glass, the base, and the test for "inside the glass" | `snow_globe` |
+| `bloom.hpp` | `Bloom`: the halo round everything that glows | `bloom_*` |
+
+Each frame, `ChristmasScene::render` does four things in order:
+
+1. `updateMoving`: every solid thing that moves adds `DrawItem`s (a mesh and where it is now) to one list.
+2. `drawSolid`: the static layout and that list, with the village shader.
+3. `drawEffects`: the see-through things. The aurora draws itself; everything else adds particles to a list, which is drawn in one call. Lights go into their own list so that the bloom pass can draw them again.
+4. `bloom_.render`, then the globe's glass.
+
+To add something new: write a class with a `setup` that reads its config block and either an `update` that adds `DrawItem`s or a `build` that adds particles, then give `ChristmasScene` a member and one line in the constructor and one in `updateMoving` or `drawEffects`.
+
+Where everything is depends only on the clock, so `--fixed_time <seconds>` with `--snapshot_path` gives the same image every run. The refactor into these classes was checked that way: snapshots before and after are identical pixel for pixel.
+
 ## Plan
 
 | Step | What | Status |
@@ -133,7 +164,7 @@ To regenerate after editing the script (also re-renders the previews in `media/c
 - **Bloom** (`shaders/fullscreen.vs`, `shaders/bloom.fs`). The glowing parts are drawn alone into a quarter-resolution image, with solid objects drawn black so they still hide the glow behind them; that image is blurred and added over the frame, giving each light a soft halo (`bloom_strength`, `bloom_spread`).
 - **Train.** The loop is also kept as a path of straights and arcs, so a distance along it gives a position and heading. The engine, the two carts and the two couplers are separate objects in the model and each is held on the track by two points (its first and last axles), so the train bends round the curves. Wheels roll without slipping. Speed, start piece, direction and the object names are under `track: train:` in the config.
 - **Sleigh.** Santa rides in the sleigh behind three pairs of reindeer on a banked circle above the rooftops. The path rises and falls gently, and each reindeer bobs and nods out of step with the others. Everything is under `sleigh:` in the config. Santa moved from the plaza into the sleigh.
-- **Atmosphere** (`ChristmasScene::drawAtmosphere`). A see-through pass after the solid village: blending on, depth test on, depth writes off, so buildings hide what is behind them but see-through things never hide each other.
+- **Atmosphere** (`ChristmasScene::drawEffects`). A see-through pass after the solid village: blending on, depth test on, depth writes off, so buildings hide what is behind them but see-through things never hide each other.
   - **Snow:** 1,400 camera-facing dots, each falling down its own column with a little sway and wrapping back to the top. It is worked out from the clock alone, so a snapshot at a given time always looks the same.
   - **Train smoke:** puffs left behind at the chimney's position at the moment each was puffed, rising, growing and fading.
   - **Aurora** (`shaders/aurora.vs`, `shaders/aurora.fs`): four curtains, each a grid bent into a wavy arc in the northern sky by the vertex shader, green at the lower edge fading to violet, with shimmering rays, drawn with additive blending.
@@ -150,7 +181,7 @@ To regenerate after editing the script (also re-renders the previews in `media/c
 - **Onlookers.** Seventeen standing villagers: eight along the outside of the rink watching the skaters, three on the plaza side of it, and six in the plaza by the big tree and the market stalls. Some are child-sized. They are plain layout entries, so they can be moved or added to by hand. All the figures (skaters, fisherman, villagers) have eyes so it's clear which way they face.
 - **Snow globe.** The whole village sits inside a glass sphere on a wooden base with gold bands. The glass (`shaders/globe.vs`, `shaders/globe.fs`) is nearly invisible looking straight through, brightens towards the edge of the sphere, and carries two soft reflections so it reads as glass. It is drawn last, over everything inside. The village is lifted by the height of the base so the base stands on the table. The globe is a tight dome over the village: 63 m across at its widest and 39 m tall, a little more than a hemisphere. To fit inside, the moon and the aurora were brought lower and closer to the middle, and snow and shooting stars are cut off at the glass. Settings are under `snow_globe:` in the config; removing the block gives the open village back.
 - **Video recording** (`include/my_recorder.hpp`, `src/my_recorder.cpp`), for both scenes. The `r` key toggles it; frames are read back from the window and written as H.264 at the webcam's frame rate, repeating or skipping frames so the video plays at real speed.
-- **Development aids:** `--no_camera`, `--snapshot_path`, `--camera_image_path` and `--record_on_start`.
+- **Development aids:** `--no_camera`, `--snapshot_path`, `--camera_image_path`, `--record_on_start` and `--fixed_time` (freezes the scene's clock so a snapshot can be repeated exactly).
 
 ### Still to do
 
@@ -182,6 +213,9 @@ To regenerate after editing the script (also re-renders the previews in `media/c
 
 ## Changelog
 
+- **2026-12-02**
+  - Split `ChristmasScene` (1,800 lines) into one class per part of the village under `include/christmas/` and `src/christmas/`; see "Code layout". No change in behaviour: snapshots before and after are identical.
+  - Added `--fixed_time` for repeatable snapshots.
 - **2026-12-01**
   - A shooting star every 10 seconds.
   - Aurora made bigger (four taller, wider curtains); shooting stars kept high and made thinner.

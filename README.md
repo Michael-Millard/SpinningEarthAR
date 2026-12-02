@@ -123,10 +123,12 @@ SpinningEarthAR/
 ├── build/              # Build directory for compiled files
 ├── config/             # Config YAML files
 ├── include/            # Header files for the project
+│   └── christmas/      # One header per part of the Christmas village (train, sleigh, snow...)
 ├── media/              # Media files like demo videos and images
 ├── onnx_models/        # YOLO hand detection models in ONNX format
 ├── shaders/            # Shader files for OpenGL rendering
 ├── src/                # Source files for the project
+│   └── christmas/      # Their implementations
 ├── textures/           # Texture files for 3D models
 ├── CMakeLists.txt      # CMake configuration file
 ├── CREDITS.md          # Credits for third-party assets and models
